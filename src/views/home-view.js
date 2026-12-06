@@ -151,7 +151,6 @@ export function mountHomeView(container) {
           </svg>
         </div>
         <div>
-          <div class="brand-kicker">Empurre a pedra · Todo dia</div>
           <h1 class="page-title">Sísifo Treino</h1>
           <p class="page-subtitle">${esc(formatDateFull(today.toISOString()))} · Ficha: ${esc(activePlan?.name || 'Padrão')}</p>
         </div>
