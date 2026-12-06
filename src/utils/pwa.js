@@ -156,39 +156,74 @@ function generateAppleTouchIcon() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Fundo basalto + moldura bronze
-    ctx.fillStyle = '#0c0b0a';
+    // Fundo grafite + moldura cinza pedra
+    ctx.fillStyle = '#09090b';
     ctx.fillRect(0, 0, 180, 180);
-    ctx.fillStyle = '#151311';
+    ctx.fillStyle = '#141416';
     ctx.fillRect(10, 10, 160, 160);
-    ctx.strokeStyle = '#f0a435';
+    ctx.strokeStyle = '#52525b';
     ctx.lineWidth = 4;
     ctx.strokeRect(10, 10, 160, 160);
 
-    // Montanha de Sísifo
+    // Encosta íngreme
     ctx.beginPath();
-    ctx.moveTo(26, 148);
-    ctx.lineTo(118, 54);
-    ctx.lineTo(154, 90);
-    ctx.lineTo(154, 148);
+    ctx.moveTo(20, 155);
+    ctx.lineTo(150, 52);
+    ctx.lineTo(160, 62);
+    ctx.lineTo(160, 155);
     ctx.closePath();
-    ctx.fillStyle = '#2d2620';
+    ctx.fillStyle = '#27272a';
     ctx.fill();
 
-    // Encosta bronze
     ctx.beginPath();
-    ctx.moveTo(26, 148);
-    ctx.lineTo(118, 54);
-    ctx.strokeStyle = '#f0a435';
-    ctx.lineWidth = 6;
+    ctx.moveTo(20, 155);
+    ctx.lineTo(150, 52);
+    ctx.strokeStyle = '#71717a';
+    ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    // A pedra subindo o cume
+    // Rocha de Sísifo
     ctx.beginPath();
-    ctx.arc(83, 64, 22, 0, Math.PI * 2);
-    ctx.fillStyle = '#f0a435';
+    ctx.arc(109, 62, 24, 0, Math.PI * 2);
+    ctx.fillStyle = '#d4d4d8';
     ctx.fill();
+
+    // Figura de Sísifo empurrando a rocha
+    ctx.strokeStyle = '#f4f4f5';
+    ctx.fillStyle = '#f4f4f5';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.beginPath();
+    ctx.arc(75, 78, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(72, 87);
+    ctx.lineTo(60, 109);
+    ctx.stroke();
+
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(72, 89);
+    ctx.lineTo(88, 80);
+    ctx.lineTo(90, 72);
+    ctx.stroke();
+
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(60, 109);
+    ctx.lineTo(48, 123);
+    ctx.lineTo(42, 138);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(62, 109);
+    ctx.lineTo(73, 115);
+    ctx.lineTo(68, 126);
+    ctx.stroke();
 
     const appleLink = document.getElementById('apple-touch-icon-link');
     if (appleLink) appleLink.href = canvas.toDataURL('image/png');

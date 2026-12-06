@@ -1,41 +1,41 @@
-/* Design Tokens — Sísifo Treino (Basalto Escuro, Bronze Solar e Mármore) */
+/* Design Tokens — Sísifo Treino (Monocromático Pedra, Grafite e Prata) */
 :root {
-  --bg: #0c0b0a;
-  --bg-elevated: #151311;
-  --bg-surface: #1e1b18;
-  --bg-surface-hover: #28231e;
-  --bg-input: #100e0c;
-  --border: #2c2621;
-  --border-strong: #41372f;
+  --bg: #0a0a0b;
+  --bg-elevated: #141416;
+  --bg-surface: #1d1d21;
+  --bg-surface-hover: #27272c;
+  --bg-input: #101012;
+  --border: #2c2c31;
+  --border-strong: #42424a;
 
-  --text: #f7f3ec;
-  --text-muted: #b0a699;
-  --text-subtle: #7c7267;
+  --text: #f4f4f5;
+  --text-muted: #a1a1aa;
+  --text-subtle: #71717a;
 
-  /* Bronze Solar — assinatura visual Sísifo */
-  --primary: #f0a435;
-  --primary-hover: #de9122;
-  --primary-soft: rgba(240, 164, 53, 0.14);
-  --primary-border: rgba(240, 164, 53, 0.45);
+  /* Cinza Pedra / Prata — assinatura monocromática Sísifo */
+  --primary: #d4d4d8;
+  --primary-hover: #e4e4e7;
+  --primary-soft: rgba(212, 212, 216, 0.14);
+  --primary-border: rgba(212, 212, 216, 0.42);
 
-  /* Sucesso / Série concluída */
-  --success: #22c55e;
-  --success-soft: rgba(34, 197, 94, 0.14);
-  --success-border: rgba(34, 197, 94, 0.42);
+  /* Estado concluído / sucesso (cinza prata no lugar do verde) */
+  --success: #a1a1aa;
+  --success-soft: rgba(161, 161, 170, 0.16);
+  --success-border: rgba(212, 212, 216, 0.45);
 
-  /* Terracota / Cobre */
-  --accent: #e07a5f;
-  --accent-soft: rgba(224, 122, 95, 0.16);
+  /* Cinza médio / Aço */
+  --accent: #a1a1aa;
+  --accent-soft: rgba(161, 161, 170, 0.14);
 
-  /* Ouro Olímpico (PRs & Destaques) */
-  --gold: #fbbf24;
-  --gold-soft: rgba(251, 191, 36, 0.16);
-  --gold-border: rgba(251, 191, 36, 0.48);
+  /* Platina (PRs & Destaques) */
+  --gold: #e4e4e7;
+  --gold-soft: rgba(228, 228, 231, 0.16);
+  --gold-border: rgba(228, 228, 231, 0.48);
 
   /* Ações destrutivas */
   --danger: #ef4444;
-  --danger-soft: rgba(239, 68, 68, 0.15);
-  --danger-border: rgba(239, 68, 68, 0.42);
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --danger-border: rgba(239, 68, 68, 0.40);
 
   --radius-sm: 10px;
   --radius-md: 14px;
@@ -46,8 +46,8 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
 
-  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.38);
-  --shadow-float: 0 12px 34px rgba(0, 0, 0, 0.62);
+  --shadow-card: 0 6px 24px rgba(0, 0, 0, 0.42);
+  --shadow-float: 0 12px 34px rgba(0, 0, 0, 0.65);
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
 }

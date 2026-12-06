@@ -46,7 +46,7 @@ export function mountHomeView(container) {
     const elapsed = Math.floor((Date.now() - new Date(activeSession.startedAt).getTime()) / 1000);
     activeBannerHtml = `
       <section class="card card-active-banner" aria-label="Treino em andamento">
-        <div class="section-label" style="color:#fcd34d;">
+        <div class="section-label" style="color:#e4e4e7;">
           <span>Em andamento agora</span>
           <span class="tabular">${esc(formatClock(elapsed))}</span>
         </div>
@@ -68,7 +68,7 @@ export function mountHomeView(container) {
     todayCardHtml = `
       <section class="card card-highlight" aria-label="Treino de hoje">
         <div class="section-label">
-          <span style="color:#fbd085;">Treino de hoje · ${esc(DAY_NAMES_FULL[todayDay])}</span>
+          <span style="color:#e4e4e7;">Treino de hoje · ${esc(DAY_NAMES_FULL[todayDay])}</span>
           <span class="badge badge-primary">${(primary.exercises || []).length} exercícios</span>
         </div>
         <h2 style="margin:0 0 6px;font-size:1.35rem;font-weight:800;">${esc(primary.name)}</h2>
@@ -140,10 +140,14 @@ export function mountHomeView(container) {
       <div class="brand-header">
         <div class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 64 64" fill="none">
-            <path d="M8 52 L42 18 L56 32 L56 52 Z" fill="#2b241e"/>
-            <path d="M8 52 L42 18" stroke="#f0a435" stroke-width="3.5" stroke-linecap="round"/>
-            <circle cx="29" cy="22" r="9" fill="#f0a435"/>
-            <path d="M13 40 L20 33" stroke="#e07a5f" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M6 56 L54 18 L58 22 L58 56 Z" fill="#2c2c31"/>
+            <path d="M6 56 L54 18" stroke="#71717a" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="39" cy="22" r="9.5" fill="#d4d4d8"/>
+            <circle cx="26.5" cy="28" r="2.7" fill="#f4f4f5"/>
+            <path d="M25.5 31 L21.5 39" stroke="#f4f4f5" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M25.5 32 L31.5 29 L32.5 26" stroke="#f4f4f5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M21.5 39 L17 44.5 L14.5 49.5" stroke="#f4f4f5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M22 39 L26 41 L24 45" stroke="#f4f4f5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <div>

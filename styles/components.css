@@ -8,7 +8,7 @@
   bottom: 0;
   height: calc(var(--nav-height) + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
-  background: rgba(14, 12, 10, 0.96);
+  background: rgba(10, 10, 11, 0.96);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
@@ -87,13 +87,13 @@
 }
 
 .card-highlight {
-  background: linear-gradient(145deg, rgba(240, 164, 53, 0.15), rgba(21, 19, 17, 0.98) 58%);
+  background: linear-gradient(145deg, rgba(212, 212, 216, 0.12), rgba(20, 20, 22, 0.98) 58%);
   border-color: var(--primary-border);
 }
 
 .card-active-banner {
-  background: linear-gradient(145deg, rgba(224, 122, 95, 0.18), rgba(21, 19, 17, 0.98) 62%);
-  border-color: rgba(224, 122, 95, 0.48);
+  background: linear-gradient(145deg, rgba(161, 161, 170, 0.16), rgba(20, 20, 22, 0.98) 62%);
+  border-color: var(--border-strong);
 }
 
 .section-label {
@@ -148,7 +148,7 @@
 }
 
 .btn-icon:hover { background: var(--bg-surface-hover); }
-.btn-primary { background: linear-gradient(180deg, #f5b247, var(--primary)); color: #161007; }
+.btn-primary { background: linear-gradient(180deg, #e4e4e7, var(--primary)); color: #09090b; }
 .btn-primary:hover { background: var(--primary-hover); }
 .btn-secondary { background: var(--bg-surface); color: var(--text); border: 1px solid var(--border); }
 .btn-secondary:hover { background: var(--bg-surface-hover); }
@@ -156,7 +156,7 @@
 .btn-ghost:hover { background: var(--bg-surface); color: var(--text); }
 .btn-danger { background: var(--danger-soft); color: #fca5a5; border: 1px solid var(--danger-border); }
 .btn-danger-solid { background: var(--danger); color: #fff; }
-.btn-gold { background: var(--gold); color: #1c1202; }
+.btn-gold { background: var(--gold); color: #09090b; }
 
 .btn-row {
   display: flex;
@@ -181,9 +181,9 @@
   white-space: nowrap;
 }
 
-.badge-primary { background: var(--primary-soft); color: #fbd085; border-color: var(--primary-border); }
-.badge-gold { background: var(--gold-soft); color: #fde07a; border-color: var(--gold-border); }
-.badge-accent { background: var(--accent-soft); color: #f5b3a0; border-color: rgba(224, 122, 95, 0.4); }
+.badge-primary { background: var(--primary-soft); color: #f4f4f5; border-color: var(--primary-border); }
+.badge-gold { background: var(--gold-soft); color: #fafafa; border-color: var(--gold-border); }
+.badge-accent { background: var(--accent-soft); color: #d4d4d8; border-color: rgba(161, 161, 170, 0.4); }
 
 .field { margin-bottom: 14px; }
 
@@ -267,7 +267,7 @@
 .day-pill.selected {
   background: var(--primary-soft);
   border-color: var(--primary);
-  color: #fbd085;
+  color: #f4f4f5;
 }
 
 .empty-state {
@@ -316,7 +316,7 @@
 }
 
 .week-day-box.today { border-color: var(--primary); color: var(--text); }
-.week-day-box.done { background: var(--success-soft); border-color: var(--success-border); color: #86efac; }
+.week-day-box.done { background: var(--success-soft); border-color: var(--success-border); color: #f4f4f5; }
 
 .week-day-dot {
   width: 8px;
@@ -325,8 +325,8 @@
   background: var(--border-strong);
 }
 
-.week-day-box.planned .week-day-dot { background: var(--primary); }
-.week-day-box.done .week-day-dot { background: var(--success); }
+.week-day-box.planned .week-day-dot { background: #71717a; }
+.week-day-box.done .week-day-dot { background: #e4e4e7; }
 
 .stat-grid {
   display: grid;
@@ -385,7 +385,7 @@
   position: sticky;
   top: 0;
   z-index: 30;
-  background: rgba(12, 11, 10, 0.94);
+  background: rgba(10, 10, 11, 0.94);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   margin: -16px -14px 14px;
@@ -486,7 +486,7 @@
 }
 
 .set-row.completed {
-  background: rgba(34, 197, 94, 0.11);
+  background: rgba(161, 161, 170, 0.14);
   border-color: var(--success-border);
 }
 
@@ -508,7 +508,7 @@
   flex-wrap: wrap;
 }
 
-.set-row.completed .set-label { color: #86efac; }
+.set-row.completed .set-label { color: #f4f4f5; }
 
 .set-controls-grid {
   display: grid;
@@ -587,9 +587,9 @@
 }
 
 .check-set-btn.checked {
-  background: var(--success);
-  border-color: var(--success);
-  color: #052010;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #09090b;
 }
 
 .remove-set-btn {
@@ -613,8 +613,8 @@
   bottom: calc(var(--nav-height) + var(--safe-bottom) + 10px);
   width: calc(100% - 24px);
   max-width: 616px;
-  background: #1b1713;
-  border: 1px solid var(--primary-border);
+  background: #18181b;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   padding: 10px 12px;
   box-shadow: var(--shadow-float);
@@ -623,7 +623,7 @@
 }
 
 .rest-bar.visible { display: block; }
-.rest-bar.finished { border-color: var(--success); background: #102016; }
+.rest-bar.finished { border-color: var(--primary); background: #222226; }
 
 .rest-bar-top {
   display: flex;
@@ -639,7 +639,7 @@
   line-height: 1;
 }
 
-.rest-bar.finished .rest-time { color: var(--success); }
+.rest-bar.finished .rest-time { color: #f4f4f5; }
 
 .rest-progress-track {
   height: 4px;
@@ -655,7 +655,7 @@
   transition: width 0.25s linear;
 }
 
-.rest-bar.finished .rest-progress-fill { background: var(--success); }
+.rest-bar.finished .rest-progress-fill { background: #f4f4f5; }
 
 /* === Edição de exercícios, drag & drop e autocompletar === */
 .exercise-edit-item {
@@ -838,7 +838,7 @@
 }
 
 .switch.on { background: var(--primary); border-color: var(--primary); }
-.switch.on::after { transform: translateX(22px); background: #161007; }
+.switch.on::after { transform: translateX(22px); background: #09090b; }
 
 .toast-container {
   position: fixed;
@@ -855,9 +855,9 @@
 }
 
 .toast {
-  background: #1f1b17;
+  background: #1c1c20;
   color: var(--text);
-  border: 1px solid var(--primary-border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   padding: 11px 14px;
   font-size: 0.9rem;
@@ -881,8 +881,8 @@
   margin: 10px auto 0;
   padding: 10px 12px;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, rgba(240, 164, 53, 0.16), var(--bg-elevated));
-  border: 1px solid var(--primary-border);
+  background: linear-gradient(135deg, rgba(212, 212, 216, 0.14), var(--bg-elevated));
+  border: 1px solid var(--border-strong);
   display: flex;
   align-items: center;
   justify-content: space-between;

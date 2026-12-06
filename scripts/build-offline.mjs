@@ -136,7 +136,7 @@ export function buildOfflineHtml({
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0c0b0a" />
+  <meta name="theme-color" content="#0a0a0b" />
   <meta name="description" content="Sísifo Treino — Diário de academia offline para registrar cargas, repetições, descanso e evolução." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />

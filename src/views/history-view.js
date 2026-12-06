@@ -235,7 +235,7 @@ function renderProgressSubView(container) {
         maxChart.config = {
           title: isTimed ? `Maior duração (${durUnit})` : `Maior carga (${unit})`,
           points: points.map((p) => ({ label: p.label, fullDate: p.fullDate, value: p.maxMetric })),
-          color: '#f0a435',
+          color: '#e4e4e7',
           unit: isTimed ? durUnit : unit,
           chartId: 'max'
         };
@@ -244,7 +244,7 @@ function renderProgressSubView(container) {
         volChart.config = {
           title: isTimed ? `Duração total (${durUnit})` : `Volume total da sessão (${unit})`,
           points: points.map((p) => ({ label: p.label, fullDate: p.fullDate, value: p.totalMetric })),
-          color: '#e07a5f',
+          color: '#8c8c96',
           unit: isTimed ? durUnit : unit,
           chartId: 'vol'
         };
