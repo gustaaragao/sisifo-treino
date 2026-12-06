@@ -3,6 +3,7 @@ import './components/line-chart.js';
 import './components/modal-dialog.js';
 import './components/rest-timer-bar.js';
 import './components/toast-stack.js';
+import './components/update-banner.js';
 import './components/week-strip.js';
 
 import { TABS } from './core/constants.js';

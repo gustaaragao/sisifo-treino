@@ -9,10 +9,12 @@ import { clearStopwatches } from '../services/workout-session.js';
 import { playRestBeep, triggerVibration } from '../utils/feedback.js';
 import { esc, formatNumber } from '../utils/format.js';
 import { uid } from '../utils/id.js';
+import { applyPWAUpdate, checkForPWAUpdates, getPWAState } from '../utils/pwa.js';
 import { convertWeight } from '../utils/workout-math.js';
 
 export function mountSettingsView(container) {
   const s = store.state.settings;
+  const pwa = getPWAState();
 
   container.innerHTML = `
     <header class="page-header">
@@ -86,6 +88,28 @@ export function mountSettingsView(container) {
         <button type="button" class="btn btn-secondary" data-set-action="import">⬆ Importar JSON</button>
       </div>
       <input id="settings-import-file" type="file" accept="application/json,.json" class="sr-only" />
+    </section>
+
+    <section class="card">
+      <div class="section-label">
+        <span>Aplicativo Offline e Atualizações</span>
+        <span class="badge tabular">${esc(pwa.version)}</span>
+      </div>
+      <p class="text-sm text-muted" style="margin:0 0 12px;">
+        ${pwa.isStandaloneFile
+          ? 'Modo arquivo único offline. Para receber atualizações automáticas no celular, instale o app pela URL da Vercel.'
+          : 'Quando instalado na tela inicial pela Vercel, o app funciona 100% offline e baixa novas versões automaticamente ao conectar à internet.'}
+      </p>
+      <div class="btn-row">
+        ${!pwa.isStandaloneFile ? `
+          <button type="button" class="btn btn-secondary" data-set-action="check-update">
+            ${pwa.updateAvailable ? '↻ Instalar nova versão' : '↻ Verificar atualizações'}
+          </button>
+          <a class="btn btn-secondary" style="text-decoration:none;" href="./meus-treinos-offline.html" download="meus-treinos-offline.html">
+            ⬇ Baixar cópia offline (.html)
+          </a>
+        ` : ''}
+      </div>
     </section>
 
     <section class="card">
@@ -187,6 +211,16 @@ export function mountSettingsView(container) {
       showToast('Backup JSON exportado!');
     } else if (act === 'import') {
       fileInput.click();
+    } else if (act === 'check-update') {
+      if (getPWAState().updateAvailable) {
+        applyPWAUpdate();
+        return;
+      }
+      showToast('Verificando atualizações...');
+      checkForPWAUpdates().then((res) => {
+        showToast(res.message, res.status === 'error' || res.status === 'offline');
+        if (res.status === 'update-available') store.notify('ui');
+      });
     } else if (act === 'restore-default') {
       getModal().confirm({
         title: 'Adicionar ficha padrão Upper/Lower?',
