@@ -68,7 +68,7 @@ export function mountHomeView(container) {
     todayCardHtml = `
       <section class="card card-highlight" aria-label="Treino de hoje">
         <div class="section-label">
-          <span style="color:#6ee7b7;">Treino de hoje · ${esc(DAY_NAMES_FULL[todayDay])}</span>
+          <span style="color:#fbd085;">Treino de hoje · ${esc(DAY_NAMES_FULL[todayDay])}</span>
           <span class="badge badge-primary">${(primary.exercises || []).length} exercícios</span>
         </div>
         <h2 style="margin:0 0 6px;font-size:1.35rem;font-weight:800;">${esc(primary.name)}</h2>
@@ -137,9 +137,20 @@ export function mountHomeView(container) {
 
   container.innerHTML = `
     <header class="page-header">
-      <div>
-        <h1 class="page-title">Olá! Bom treino</h1>
-        <p class="page-subtitle">${esc(formatDateFull(today.toISOString()))} · Ficha: ${esc(activePlan?.name || 'Padrão')}</p>
+      <div class="brand-header">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path d="M8 52 L42 18 L56 32 L56 52 Z" fill="#2b241e"/>
+            <path d="M8 52 L42 18" stroke="#f0a435" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="29" cy="22" r="9" fill="#f0a435"/>
+            <path d="M13 40 L20 33" stroke="#e07a5f" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-kicker">Empurre a pedra · Todo dia</div>
+          <h1 class="page-title">Sísifo Treino</h1>
+          <p class="page-subtitle">${esc(formatDateFull(today.toISOString()))} · Ficha: ${esc(activePlan?.name || 'Padrão')}</p>
+        </div>
       </div>
     </header>
 

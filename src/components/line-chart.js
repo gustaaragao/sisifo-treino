@@ -14,7 +14,7 @@ export class LineChartElement extends HTMLElement {
     });
   }
 
-  set config({ title = '', points = [], color = '#10b981', unit = 'kg', chartId = 'chart' }) {
+  set config({ title = '', points = [], color = '#f0a435', unit = 'kg', chartId = 'chart' }) {
     this.innerHTML = `
       <section class="chart-card">
         <div class="chart-header">
@@ -68,8 +68,8 @@ export class LineChartElement extends HTMLElement {
         ? `${(val / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k`
         : formatNumber(val, val < 10 ? 1 : 0);
       return `
-        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#263043" stroke-dasharray="4 4" stroke-width="1" />
-        <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#8896ad" font-size="11">${esc(label)}</text>
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#2c2621" stroke-dasharray="4 4" stroke-width="1" />
+        <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#9c9082" font-size="11">${esc(label)}</text>
       `;
     }).join('');
 
@@ -92,13 +92,13 @@ export class LineChartElement extends HTMLElement {
 
     const xLabels = coords.map((c, idx) => {
       if (!xLabelIndices.has(idx)) return '';
-      return `<text x="${c.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#8896ad" font-size="11">${esc(c.label)}</text>`;
+      return `<text x="${c.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#9c9082" font-size="11">${esc(c.label)}</text>`;
     }).join('');
 
     const circles = coords.map((c) => `
       <g class="chart-point" data-tip="${esc(`${c.fullDate}: ${formatNumber(c.value, 1)} ${unit}`)}" style="cursor:pointer;">
         <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="16" fill="transparent" />
-        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5" fill="#0b0e14" stroke="${color}" stroke-width="3" />
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5" fill="#0c0b0a" stroke="${color}" stroke-width="3" />
       </g>
     `).join('');
 

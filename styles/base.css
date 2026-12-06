@@ -8,6 +8,10 @@ html, body {
   margin: 0;
   padding: 0;
   background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 85% -10%, rgba(240, 164, 53, 0.10), transparent 46%),
+    radial-gradient(circle at 10% 15%, rgba(224, 122, 95, 0.06), transparent 42%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -85,9 +89,44 @@ button:disabled {
 
 .page-title {
   margin: 0;
-  font-size: 1.45rem;
+  font-size: 1.48rem;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+
+.brand-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--primary-border);
+  background: var(--bg-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(240, 164, 53, 0.16);
+}
+
+.brand-mark svg {
+  width: 30px;
+  height: 30px;
+  display: block;
+}
+
+.brand-kicker {
+  font-size: 0.7rem;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--primary);
+  line-height: 1;
+  margin-bottom: 3px;
 }
 
 .page-subtitle {
