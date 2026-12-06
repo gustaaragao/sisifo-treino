@@ -41,7 +41,7 @@ scripts/
   dev-server.mjs            -> Servidor HTTP local em Node puro
 tests/                      -> Testes unitários nativos (node:test) e E2E
 docs/                       -> Documentação detalhada (ARCHITECTURE, DATA_MODEL, CONVENTIONS, DEPLOY)
-.github/workflows/          -> Pipelines CI (testes/build/artefato) e CD (Vercel)
+.github/workflows/          -> Pipeline CI (validação, testes, build e artefato offline)
 ```
 
 ## 4. Onde Fazer Cada Tipo de Alteração
