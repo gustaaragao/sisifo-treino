@@ -1,0 +1,58 @@
+import './components/bottom-nav.js';
+import './components/line-chart.js';
+import './components/modal-dialog.js';
+import './components/rest-timer-bar.js';
+import './components/toast-stack.js';
+import './components/week-strip.js';
+
+import { TABS } from './core/constants.js';
+import { storage } from './core/storage.js';
+import { store } from './core/store.js';
+import { initPWA } from './utils/pwa.js';
+import { mountHistoryView } from './views/history-view.js';
+import { mountHomeView } from './views/home-view.js';
+import { mountPlansView } from './views/plans-view.js';
+import { mountSettingsView } from './views/settings-view.js';
+import { mountWorkoutView } from './views/workout-view.js';
+
+const VIEW_REGISTRY = {
+  [TABS.HOME]: mountHomeView,
+  [TABS.WORKOUT]: mountWorkoutView,
+  [TABS.PLANS]: mountPlansView,
+  [TABS.HISTORY]: mountHistoryView,
+  [TABS.SETTINGS]: mountSettingsView
+};
+
+let currentCleanup = null;
+
+function renderActiveView() {
+  const container = document.getElementById('app-container');
+  if (!container) return;
+
+  if (typeof currentCleanup === 'function') {
+    currentCleanup();
+    currentCleanup = null;
+  }
+
+  const mountFn = VIEW_REGISTRY[store.ui.tab] || mountHomeView;
+  currentCleanup = mountFn(container);
+}
+
+async function bootstrap() {
+  initPWA();
+
+  store.subscribe(({ reason }) => {
+    if (reason === 'meta') return; // atualização silenciosa (ex.: digitação em input)
+    renderActiveView();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      storage.save(store.state);
+    }
+  });
+
+  await store.init();
+}
+
+bootstrap();
