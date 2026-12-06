@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { createDefaultState } from '../src/core/default-data.js';
+import { parseBackupJSON } from '../src/services/backup.js';
+import { esc, formatClock, formatVolume } from '../src/utils/format.js';
+import {
+  computeSessionStats,
+  computeWeeklySummary,
+  convertWeight,
+  evaluateSetPR,
+  getLastExerciseHistory
+} from '../src/utils/workout-math.js';
+
+test('createDefaultState carrega plano Upper/Lower com 6 treinos (Seg-Sab) e biblioteca preenchida', () => {
+  const def = createDefaultState();
+  assert.equal(def.plans.length, 1);
+  assert.equal(def.plans[0].workouts.length, 6);
+  const days = new Set(def.plans[0].workouts.flatMap((w) => w.days));
+  assert.deepEqual([...days].sort(), [1, 2, 3, 4, 5, 6]);
+  assert.ok(!days.has(0), 'Domingo deve ser descanso');
+  assert.ok(def.exerciseLibrary.length >= 25);
+});
+
+test('convertWeight converte kg <-> lb com arredondamento em 0.5', () => {
+  assert.equal(convertWeight(100, 'kg', 'kg'), 100);
+  assert.equal(convertWeight(100, 'kg', 'lb'), 220.5);
+  assert.equal(convertWeight(220.5, 'lb', 'kg'), 100);
+});
+
+test('computeSessionStats e evaluateSetPR calculam volume e recordes corretamente', () => {
+  const prevSession = {
+    id: 's1',
+    unit: 'kg',
+    finishedAt: '2026-12-01T10:00:00.000Z',
+    exercises: [
+      {
+        name: 'Supino reto',
+        type: 'strength',
+        sets: [
+          { weight: 60, reps: 8, completed: true },
+          { weight: 60, reps: 7, completed: true },
+          { weight: 65, reps: 5, completed: false }
+        ]
+      }
+    ]
+  };
+
+  const stats = computeSessionStats(prevSession, 'kg');
+  assert.equal(stats.completedSets, 2);
+  assert.equal(stats.totalSets, 3);
+  assert.equal(stats.totalVolume, 60 * 8 + 60 * 7);
+
+  const last = getLastExerciseHistory([prevSession], 'supino reto');
+  assert.equal(last.completedSets.length, 2);
+
+  // Supera carga máxima (62.5 > 60)
+  const prW = evaluateSetPR([prevSession], { name: 'Supino reto', type: 'strength' }, { weight: 62.5, reps: 6, completed: true }, 'kg');
+  assert.equal(prW.prWeight, true);
+  assert.equal(prW.prReps, false);
+
+  // Supera repetições na mesma carga (60 x 9 > 60 x 8)
+  const prR = evaluateSetPR([prevSession], { name: 'Supino reto', type: 'strength' }, { weight: 60, reps: 9, completed: true }, 'kg');
+  assert.equal(prR.prWeight, false);
+  assert.equal(prR.prReps, true);
+});
+
+test('computeWeeklySummary contabiliza sessões e volume da semana', () => {
+  const def = createDefaultState();
+  const refDate = new Date(2026, 11, 2, 12, 0, 0); // Quarta 02/12/2026
+  const sessions = [
+    {
+      id: 's1',
+      unit: 'kg',
+      finishedAt: new Date(2026, 11, 1, 18, 0, 0).toISOString(),
+      exercises: [{ name: 'Agachamento livre', type: 'strength', sets: [{ weight: 80, reps: 10, completed: true }] }]
+    }
+  ];
+  const summary = computeWeeklySummary(sessions, def.plans[0].workouts, 'kg', 0, refDate);
+  assert.equal(summary.plannedCount, 6);
+  assert.equal(summary.doneCount, 1);
+  assert.equal(summary.totalVolume, 800);
+});
+
+test('formatadores e parseBackupJSON protegem contra HTML e JSON inválido', () => {
+  assert.equal(esc('<script>"x"</script>'), '&lt;script&gt;&quot;x&quot;&lt;/script&gt;');
+  assert.equal(formatClock(95), '01:35');
+  assert.match(formatVolume(12500, 'kg'), /12,5k kg/);
+  assert.throws(() => parseBackupJSON('{}'));
+  const valid = parseBackupJSON(JSON.stringify({ data: createDefaultState() }));
+  assert.equal(valid.plans.length, 1);
+});
