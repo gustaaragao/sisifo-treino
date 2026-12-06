@@ -20,7 +20,7 @@ function walk(dir, filterFn) {
 const errors = [];
 
 // 1) Valida JSONs de configuração
-for (const rel of ['package.json', 'manifest.webmanifest', 'vercel.json', 'version.json']) {
+for (const rel of ['package.json', 'manifest.webmanifest', 'version.json']) {
   const full = path.join(ROOT, rel);
   if (!fs.existsSync(full)) {
     errors.push(`Arquivo obrigatório ausente: ${rel}`);
@@ -30,6 +30,15 @@ for (const rel of ['package.json', 'manifest.webmanifest', 'vercel.json', 'versi
     JSON.parse(fs.readFileSync(full, 'utf8'));
   } catch (err) {
     errors.push(`JSON inválido em ${rel}: ${err.message}`);
+  }
+}
+
+const optionalVercelJson = path.join(ROOT, 'vercel.json');
+if (fs.existsSync(optionalVercelJson)) {
+  try {
+    JSON.parse(fs.readFileSync(optionalVercelJson, 'utf8'));
+  } catch (err) {
+    errors.push(`JSON inválido em vercel.json: ${err.message}`);
   }
 }
 
