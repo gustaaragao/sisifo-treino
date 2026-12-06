@@ -1,8 +1,9 @@
+import { APP_NAME } from '../core/constants.js';
 import { toDateInputValue } from '../utils/format.js';
 
 export function exportBackupJSON(state) {
   const payload = {
-    app: 'Meus Treinos',
+    app: APP_NAME,
     exportedAt: new Date().toISOString(),
     data: state
   };
@@ -10,7 +11,7 @@ export function exportBackupJSON(state) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `meus-treinos-backup-${toDateInputValue(new Date().toISOString())}.json`;
+  a.download = `sisifo-treino-backup-${toDateInputValue(new Date().toISOString())}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();

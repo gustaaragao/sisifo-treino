@@ -19,10 +19,10 @@
       ]
     },
     {
-      "source": "/meus-treinos-offline.html",
+      "source": "/sisifo-treino-offline.html",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-        { "key": "Content-Disposition", "value": "attachment; filename=\"meus-treinos-offline.html\"" }
+        { "key": "Content-Disposition", "value": "attachment; filename=\"sisifo-treino-offline.html\"" }
       ]
     },
     {

@@ -1,9 +1,10 @@
 {
-  "name": "meus-treinos-pwa",
+  "name": "sisifo-treino",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Aplicativo pessoal PWA offline-first para registro de treinos de academia em Vanilla Web.",
+  "homepage": "https://sisifo-treino.vercel.app",
+  "description": "Sísifo Treino — Aplicativo pessoal PWA offline-first para registro de treinos de academia em Vanilla Web.",
   "engines": {
     "node": ">=20.0.0"
   },

@@ -8,12 +8,12 @@
 const updateListeners = new Set();
 
 const pwaState = {
-  isStandaloneFile: typeof window !== 'undefined' && Boolean(window.__MEUS_TREINOS_OFFLINE_BUNDLE__),
+  isStandaloneFile: typeof window !== 'undefined' && Boolean(window.__SISIFO_TREINO_OFFLINE_BUNDLE__),
   swSupported: typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
   swRegistered: false,
   updateAvailable: false,
-  version: (typeof window !== 'undefined' && window.__MEUS_TREINOS_VERSION__) || '1.0.0-dev',
-  builtAt: (typeof window !== 'undefined' && window.__MEUS_TREINOS_BUILT_AT__) || null,
+  version: (typeof window !== 'undefined' && window.__SISIFO_TREINO_VERSION__) || '1.0.0-dev',
+  builtAt: (typeof window !== 'undefined' && window.__SISIFO_TREINO_BUILT_AT__) || null,
   registration: null
 };
 
@@ -156,19 +156,39 @@ function generateAppleTouchIcon() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.fillStyle = '#0b0e14';
+    // Fundo basalto + moldura bronze
+    ctx.fillStyle = '#0c0b0a';
     ctx.fillRect(0, 0, 180, 180);
-    ctx.fillStyle = '#131822';
+    ctx.fillStyle = '#151311';
     ctx.fillRect(10, 10, 160, 160);
-    ctx.strokeStyle = '#10b981';
+    ctx.strokeStyle = '#f0a435';
     ctx.lineWidth = 4;
     ctx.strokeRect(10, 10, 160, 160);
-    ctx.fillStyle = '#10b981';
-    ctx.fillRect(32, 62, 16, 56);
-    ctx.fillRect(52, 48, 18, 84);
-    ctx.fillRect(70, 82, 40, 16);
-    ctx.fillRect(110, 48, 18, 84);
-    ctx.fillRect(132, 62, 16, 56);
+
+    // Montanha de Sísifo
+    ctx.beginPath();
+    ctx.moveTo(26, 148);
+    ctx.lineTo(118, 54);
+    ctx.lineTo(154, 90);
+    ctx.lineTo(154, 148);
+    ctx.closePath();
+    ctx.fillStyle = '#2d2620';
+    ctx.fill();
+
+    // Encosta bronze
+    ctx.beginPath();
+    ctx.moveTo(26, 148);
+    ctx.lineTo(118, 54);
+    ctx.strokeStyle = '#f0a435';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // A pedra subindo o cume
+    ctx.beginPath();
+    ctx.arc(83, 64, 22, 0, Math.PI * 2);
+    ctx.fillStyle = '#f0a435';
+    ctx.fill();
 
     const appleLink = document.getElementById('apple-touch-icon-link');
     if (appleLink) appleLink.href = canvas.toDataURL('image/png');

@@ -1,4 +1,4 @@
-import { APP_STORAGE_KEY, IDB_KEY, IDB_NAME, IDB_STORE } from './constants.js';
+import { APP_STORAGE_KEY, IDB_KEY, IDB_NAME, IDB_STORE, LEGACY_STORAGE_KEY } from './constants.js';
 
 /**
  * Camada de persistência resiliente:
@@ -55,7 +55,7 @@ class LocalStorageAdapter {
     }
 
     try {
-      const raw = localStorage.getItem(APP_STORAGE_KEY);
+      const raw = localStorage.getItem(APP_STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') return parsed;
@@ -87,6 +87,7 @@ class LocalStorageAdapter {
   async clearAll() {
     try {
       localStorage.removeItem(APP_STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {}
 
     try {

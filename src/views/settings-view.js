@@ -1,4 +1,4 @@
-import { TABS } from '../core/constants.js';
+import { APP_DOMAIN, TABS } from '../core/constants.js';
 import { buildLibraryFromWorkouts, createDefaultWorkouts } from '../core/default-data.js';
 import { store } from '../core/store.js';
 import { getModal } from '../components/modal-dialog.js';
@@ -97,15 +97,15 @@ export function mountSettingsView(container) {
       </div>
       <p class="text-sm text-muted" style="margin:0 0 12px;">
         ${pwa.isStandaloneFile
-          ? 'Modo arquivo único offline. Para receber atualizações automáticas no celular, instale o app pela URL da Vercel.'
-          : 'Quando instalado na tela inicial pela Vercel, o app funciona 100% offline e baixa novas versões automaticamente ao conectar à internet.'}
+          ? `Modo arquivo único offline. Para receber atualizações automáticas no celular, instale o app em ${esc(APP_DOMAIN)}.`
+          : `Instalado pela URL ${esc(APP_DOMAIN)}, o app funciona 100% offline e baixa novas versões automaticamente ao conectar à internet.`}
       </p>
       <div class="btn-row">
         ${!pwa.isStandaloneFile ? `
           <button type="button" class="btn btn-secondary" data-set-action="check-update">
             ${pwa.updateAvailable ? '↻ Instalar nova versão' : '↻ Verificar atualizações'}
           </button>
-          <a class="btn btn-secondary" style="text-decoration:none;" href="./meus-treinos-offline.html" download="meus-treinos-offline.html">
+          <a class="btn btn-secondary" style="text-decoration:none;" href="./sisifo-treino-offline.html" download="sisifo-treino-offline.html">
             ⬇ Baixar cópia offline (.html)
           </a>
         ` : ''}

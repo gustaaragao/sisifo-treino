@@ -1,5 +1,5 @@
 const APP_VERSION = '1.0.0-dev';
-const CACHE_NAME = `meus-treinos-${APP_VERSION}`;
+const CACHE_NAME = `sisifo-treino-${APP_VERSION}`;
 
 const PRECACHE_ASSETS = [
   './',

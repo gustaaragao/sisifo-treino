@@ -1,13 +1,13 @@
 {
-  "name": "Meus Treinos — Diário de Academia",
-  "short_name": "Meus Treinos",
-  "description": "Registro pessoal de treinos, cargas, descanso e evolução 100% offline.",
+  "name": "Sísifo Treino — Diário de Academia",
+  "short_name": "Sísifo Treino",
+  "description": "Empurre a pedra todos os dias: registro pessoal de treinos, cargas, descanso e evolução 100% offline.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b0e14",
-  "theme_color": "#0b0e14",
+  "background_color": "#0c0b0a",
+  "theme_color": "#0c0b0a",
   "lang": "pt-BR",
   "icons": [
     {

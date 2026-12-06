@@ -119,7 +119,7 @@ function bundleModules(entryAbsPath) {
 export function buildOfflineHtml({
   version = '1.0.0-offline',
   builtAt = new Date().toISOString(),
-  outPath = path.join(ROOT, 'dist', 'meus-treinos-offline.html')
+  outPath = path.join(ROOT, 'dist', 'sisifo-treino-offline.html')
 } = {}) {
   const cssFiles = ['styles/tokens.css', 'styles/base.css', 'styles/components.css'];
   const combinedCss = cssFiles
@@ -136,13 +136,13 @@ export function buildOfflineHtml({
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0e14" />
-  <meta name="description" content="Aplicativo pessoal offline para registrar treinos de academia, cargas, repetições, descanso e evolução." />
+  <meta name="theme-color" content="#0c0b0a" />
+  <meta name="description" content="Sísifo Treino — Diário de academia offline para registrar cargas, repetições, descanso e evolução." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Meus Treinos" />
-  <title>Meus Treinos — Cópia Offline (${version})</title>
+  <meta name="apple-mobile-web-app-title" content="Sísifo Treino" />
+  <title>Sísifo Treino — Cópia Offline (${version})</title>
   <link rel="icon" type="image/svg+xml" href="${iconDataUri}" />
   <link id="apple-touch-icon-link" rel="apple-touch-icon" href="${iconDataUri}" />
   <style>
@@ -160,9 +160,9 @@ ${combinedCss}
   <app-modal></app-modal>
 
   <script>
-    window.__MEUS_TREINOS_OFFLINE_BUNDLE__ = true;
-    window.__MEUS_TREINOS_VERSION__ = ${JSON.stringify(version)};
-    window.__MEUS_TREINOS_BUILT_AT__ = ${JSON.stringify(builtAt)};
+    window.__SISIFO_TREINO_OFFLINE_BUNDLE__ = true;
+    window.__SISIFO_TREINO_VERSION__ = ${JSON.stringify(version)};
+    window.__SISIFO_TREINO_BUILT_AT__ = ${JSON.stringify(builtAt)};
   </script>
   <script>
 ${jsBundle}

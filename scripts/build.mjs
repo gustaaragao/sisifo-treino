@@ -74,13 +74,13 @@ function runBuild() {
   const offline = buildOfflineHtml({
     version,
     builtAt,
-    outPath: path.join(DIST, 'meus-treinos-offline.html')
+    outPath: path.join(DIST, 'sisifo-treino-offline.html')
   });
 
-  console.log(`Build concluído com sucesso!`);
+  console.log(`Build Sísifo Treino concluído com sucesso!`);
   console.log(`- Versão: ${version}`);
-  console.log(`- Saída Vercel: dist/`);
-  console.log(`- Cópia offline única: dist/meus-treinos-offline.html (${(offline.bytes / 1024).toFixed(1)} KB)`);
+  console.log(`- Saída Vercel: dist/ (https://sisifo-treino.vercel.app)`);
+  console.log(`- Cópia offline única: dist/sisifo-treino-offline.html (${(offline.bytes / 1024).toFixed(1)} KB)`);
 }
 
 runBuild();

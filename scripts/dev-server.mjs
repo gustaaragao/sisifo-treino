@@ -38,5 +38,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Meus Treinos rodando em http://localhost:${PORT} (servindo ${path.relative(ROOT, SERVE_DIR) || '.'})`);
+  console.log(`Sísifo Treino rodando em http://localhost:${PORT} (servindo ${path.relative(ROOT, SERVE_DIR) || '.'})`);
 });

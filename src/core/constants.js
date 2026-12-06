@@ -1,5 +1,8 @@
-export const APP_STORAGE_KEY = 'meus_treinos_app_state_v1';
-export const IDB_NAME = 'MeusTreinosDB';
+export const APP_NAME = 'Sísifo Treino';
+export const APP_DOMAIN = 'sisifo-treino.vercel.app';
+export const APP_STORAGE_KEY = 'sisifo_treino_state_v1';
+export const LEGACY_STORAGE_KEY = 'meus_treinos_app_state_v1';
+export const IDB_NAME = 'SisifoTreinoDB';
 export const IDB_STORE = 'kv';
 export const IDB_KEY = 'state';
 export const KG_TO_LB = 2.2046226218;
