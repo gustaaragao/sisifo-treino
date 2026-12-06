@@ -1,72 +1,30 @@
-# Meus Treinos — Diário de Academia (PWA Offline)
+# Meus Treinos — Diário de Academia (PWA Offline + Vercel)
 
-Aplicativo web mobile-first (PWA) feito em **HTML, CSS e JavaScript Vanilla moderno** (ES Modules nativos + Web Components, sem frameworks, sem build e sem dependências externas), 100% offline.
+Aplicativo web mobile-first (PWA) feito em **HTML, CSS e JavaScript Vanilla moderno** (ES Modules nativos + Web Components, zero frameworks, zero dependências npm), 100% offline, pronto para **deploy na Vercel** com **atualização automática no celular** e **extração de cópia offline em arquivo único (`.html`)**.
 
-## Arquitetura em Componentes
+## Documentação e Arquitetura (para humanos e IA)
+- [AGENTS.md](./AGENTS.md) — Guia de contexto, regras e mapa rápido para agentes de IA
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — Arquitetura em camadas, fluxo de estado, persistência e ciclo de atualização PWA
+- [docs/DATA_MODEL.md](./docs/DATA_MODEL.md) — Esquema completo de dados (`IndexedDB`/`localStorage`), backup JSON e invariantes
+- [docs/CONVENTIONS.md](./docs/CONVENTIONS.md) — Boas práticas Vanilla Web (Web Components, views `mount`/`cleanup`, a11y, segurança)
+- [docs/DEPLOY.md](./docs/DEPLOY.md) — Deploy na Vercel, pipelines CI/CD e extração offline
 
-```text
-.
-├── index.html                   # Shell semântico enxuto com Web Components
-├── manifest.webmanifest         # Manifesto PWA para instalação (Android/iOS)
-├── sw.js                        # Service Worker com precache offline
-├── assets/
-│   └── icon.svg                 # Ícone vetorial do app
-├── styles/
-│   ├── tokens.css               # Design tokens (cores, raios, safe-area)
-│   ├── base.css                 # Reset, tipografia, acessibilidade e layout
-│   └── components.css           # Estilos dos componentes e telas
-├── src/
-│   ├── main.js                  # Bootstrap, registro de componentes e roteamento
-│   ├── core/
-│   │   ├── constants.js         # Constantes e nomes de dias/abas
-│   │   ├── default-data.js      # Plano inicial Upper/Lower 6x e biblioteca
-│   │   ├── storage.js           # IndexedDB + espelho/fallback localStorage
-│   │   └── store.js             # Store reativo (Pub/Sub) com auto-save
-│   ├── utils/
-│   │   ├── id.js                # Geração de IDs
-│   │   ├── format.js            # Escape XSS, números, datas, relógio e volume
-│   │   ├── workout-math.js      # Conversão kg/lb, histórico, PRs e resumo semanal
-│   │   ├── feedback.js          # Web Audio API (bipe) e vibração
-│   │   └── pwa.js               # Registro do Service Worker e ícone iOS
-│   ├── services/
-│   │   ├── rest-timer.js        # Cronômetro de descanso baseado em timestamp
-│   │   ├── workout-session.js   # Casos de uso da sessão de treino ativa
-│   │   └── backup.js            # Exportação e validação/importação JSON
-│   ├── components/              # Web Components nativos e modais reutilizáveis
-│   │   ├── bottom-nav.js        # <app-bottom-nav>
-│   │   ├── rest-timer-bar.js    # <app-rest-timer>
-│   │   ├── toast-stack.js       # <app-toast-stack>
-│   │   ├── modal-dialog.js      # <app-modal>
-│   │   ├── week-strip.js        # <app-week-strip>
-│   │   ├── line-chart.js        # <app-line-chart> (SVG puro interativo)
-│   │   ├── exercise-card.js     # Card de exercício e linhas de série
-│   │   └── modals/              # Modais isolados (treino, exercício, ficha, sessão)
-│   └── views/                   # Telas desacopladas com ciclo de vida (mount/cleanup)
-│       ├── home-view.js
-│       ├── workout-view.js
-│       ├── plans-view.js
-│       ├── history-view.js
-│       └── settings-view.js
-└── tests/
-    └── workout-math.test.mjs    # Testes unitários nativos (node:test)
-```
-
-## Como executar localmente e testar
-
-Como o projeto usa **ES Modules nativos** e **Service Worker**, sirva a pasta por um servidor HTTP local (sem precisar instalar nada):
+## Comandos disponíveis (Node >= 20, sem `npm install`)
 
 ```bash
-python3 -m http.server 8000
+npm run dev            # Servidor local em http://localhost:8000
+npm run lint:check     # Valida sintaxe JS, JSONs, precache SW e zero URLs externas
+npm test               # Testes unitários nativos (node:test)
+npm run build          # Gera dist/ (deploy Vercel) + dist/meus-treinos-offline.html
+npm run test:e2e       # Testes E2E em Chrome headless (dist/ PWA + offline via file://)
+npm run preview        # Sobe servidor local servindo o build de produção (dist/)
 ```
 
-Abra `http://localhost:8000` no navegador. Para rodar os testes unitários:
+## Como usar offline no celular com atualizações automáticas
 
-```bash
-node --test tests/workout-math.test.mjs
-```
-
-## Como abrir no celular e instalar na tela inicial
-
-1. **Hospedagem (recomendado):** publique no **GitHub Pages** ou **Netlify**, ou acesse pela mesma rede Wi-Fi usando o IP do computador (`http://SEU-IP:8000`).
-2. **Android (Chrome):** abra o link → menu **⋮** → **Instalar aplicativo** (ou **Adicionar à tela inicial**).
-3. **iPhone / iPad (Safari):** abra o link → botão **Compartilhar** → **Adicionar à Tela de Início** → **Adicionar**.
+1. **Publique na Vercel:** conecte este repositório na Vercel (`vercel.json` já configura `npm run build`, saída em `dist/` e headers `no-cache` para `sw.js`/`version.json`/`index.html`).
+2. **Instale no celular pela URL da Vercel:**
+   - **Android (Chrome):** menu **⋮** → **Instalar aplicativo**.
+   - **iPhone/iPad (Safari):** **Compartilhar** → **Adicionar à Tela de Início**.
+3. **Uso 100% offline + auto-atualização:** o Service Worker pré-carrega todo o app para funcionar em modo avião na academia. Sempre que você subir uma nova versão na branch `main`, na próxima abertura com internet o celular baixa a nova versão automaticamente e exibe o banner **"Nova versão disponível — Atualizar"** (sem perder seus treinos salvos no IndexedDB).
+4. **Cópia offline em arquivo único (`.html`):** a cada build é gerado `dist/meus-treinos-offline.html` (disponível no menu **Ajustes → Baixar cópia offline (.html)** do app na Vercel e nos artefatos do GitHub Actions).

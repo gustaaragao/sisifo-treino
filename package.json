@@ -1,0 +1,20 @@
+{
+  "name": "meus-treinos-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Aplicativo pessoal PWA offline-first para registro de treinos de academia em Vanilla Web.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "preview": "node scripts/dev-server.mjs --dist",
+    "lint:check": "node scripts/check.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "build": "node scripts/build.mjs",
+    "build:offline": "node scripts/build-offline.mjs",
+    "ci": "npm run lint:check && npm test && npm run build"
+  }
+}

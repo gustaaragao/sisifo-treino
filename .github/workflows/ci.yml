@@ -1,0 +1,42 @@
+name: CI — Validação, Testes e Build Offline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Verificar sintaxe, JSONs, precache SW e zero URLs externas
+        run: npm run lint:check
+
+      - name: Executar testes unitários
+        run: npm test
+
+      - name: Gerar build Vercel (dist/) e cópia offline única
+        run: npm run build
+
+      - name: Executar testes E2E (PWA dist/ + arquivo único offline via file://)
+        run: npm run test:e2e
+
+      - name: Publicar cópia offline (.html) como artefato do workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: meus-treinos-offline-html
+          path: dist/meus-treinos-offline.html
+          retention-days: 30
