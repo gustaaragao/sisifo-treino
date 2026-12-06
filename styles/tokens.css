@@ -1,0 +1,44 @@
+/* Design Tokens — Tema escuro mobile-first de alto contraste */
+:root {
+  --bg: #0b0e14;
+  --bg-elevated: #131822;
+  --bg-surface: #1b2230;
+  --bg-surface-hover: #232c3d;
+  --bg-input: #0f141d;
+  --border: #263043;
+  --border-strong: #37455f;
+
+  --text: #f3f6fc;
+  --text-muted: #9aa7bd;
+  --text-subtle: #6e7c94;
+
+  --primary: #10b981;
+  --primary-hover: #059669;
+  --primary-soft: rgba(16, 185, 129, 0.14);
+  --primary-border: rgba(16, 185, 129, 0.42);
+
+  --accent: #38bdf8;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+
+  --gold: #f59e0b;
+  --gold-soft: rgba(245, 158, 11, 0.16);
+  --gold-border: rgba(245, 158, 11, 0.45);
+
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.15);
+  --danger-border: rgba(239, 68, 68, 0.42);
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-full: 999px;
+
+  --nav-height: 68px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.28);
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.55);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+}
