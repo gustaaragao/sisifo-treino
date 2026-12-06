@@ -1,0 +1,19 @@
+export const APP_STORAGE_KEY = 'meus_treinos_app_state_v1';
+export const IDB_NAME = 'MeusTreinosDB';
+export const IDB_STORE = 'kv';
+export const IDB_KEY = 'state';
+export const KG_TO_LB = 2.2046226218;
+
+export const DAY_NAMES_FULL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+export const DAY_NAMES_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+// Ordem visual da semana: Segunda -> Domingo
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+export const TABS = Object.freeze({
+  HOME: 'home',
+  WORKOUT: 'workout',
+  PLANS: 'plans',
+  HISTORY: 'history',
+  SETTINGS: 'settings'
+});
