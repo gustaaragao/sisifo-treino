@@ -1,4 +1,4 @@
-# Arquitetura do Sistema — Meus Treinos
+# Arquitetura do Sistema — Sísifo Treino
 
 ## 1. Visão Geral em Camadas
 
@@ -39,8 +39,8 @@ flowchart TD
 
 ## 3. Persistência Offline e Resiliência
 
-- **Armazenamento primário:** `IndexedDB` (`MeusTreinosDB`, store `kv`, chave `state`) para suportar anos de histórico sem atingir limites de quota pequenos.
-- **Espelho síncrono e fallback:** `localStorage` (`meus_treinos_app_state_v1`) dentro de blocos `try/catch`. Garante gravação síncrona no evento `visibilitychange` caso o sistema operacional mobile encerre a aba em segundo plano.
+- **Armazenamento primário:** `IndexedDB` (`SisifoTreinoDB`, store `kv`, chave `state`) para suportar anos de histórico sem atingir limites de quota pequenos.
+- **Espelho síncrono e fallback:** `localStorage` (`sisifo_treino_state_v1`, com migração automática da chave legada `meus_treinos_app_state_v1`) dentro de blocos `try/catch`. Garante gravação síncrona no evento `visibilitychange` caso o sistema operacional mobile encerre a aba em segundo plano.
 - **Backup portátil:** exportação e importação em JSON validado (`src/services/backup.js`).
 
 ## 4. Estratégia de Atualização Offline no Celular (PWA + Vercel)
@@ -69,7 +69,7 @@ sequenceDiagram
   end
 ```
 
-### Extração de arquivo único offline (`meus-treinos-offline.html`)
-Além do PWA instalável, o script `scripts/build-offline.mjs` empacota todo o projeto (CSS + módulos ES + ícones + manifest embutido) em um **único arquivo HTML autossuficiente** (`dist/meus-treinos-offline.html`):
+### Extração de arquivo único offline (`sisifo-treino-offline.html`)
+Além do PWA instalável em `https://sisifo-treino.vercel.app`, o script `scripts/build-offline.mjs` empacota todo o projeto (CSS + módulos ES + ícones) em um **único arquivo HTML autossuficiente** (`dist/sisifo-treino-offline.html`):
 - Gerado automaticamente em todo build (`npm run build`), publicado junto na Vercel (acessível em Ajustes → "Baixar cópia offline (.html)") e anexado como artefato no GitHub Actions.
 - Usa a **mesma estrutura de dados e backup JSON**, permitindo migrar dados livremente entre o PWA da Vercel e o arquivo local.

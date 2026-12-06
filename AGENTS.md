@@ -1,6 +1,6 @@
 # AGENTS.md — Guia de Contexto para Agentes de IA
 
-Este documento fornece o contexto técnico e arquitetural essencial para que agentes de IA entendam rapidamente o propósito, as regras e a estrutura do projeto **Meus Treinos**.
+Este documento fornece o contexto técnico e arquitetural essencial para que agentes de IA entendam rapidamente o propósito, as regras e a estrutura do projeto **Sísifo Treino** (`sisifo-treino` · `https://sisifo-treino.vercel.app`).
 
 ## 1. Propósito da Aplicação
 Aplicativo web **PWA mobile-first** de uso pessoal para registrar treinos de academia (cargas, repetições, exercícios de cardio/tempo, descanso, recordes pessoais e evolução gráfica), operando **100% offline** no celular, com **deploy contínuo na Vercel** e **extração automatizada em arquivo HTML único offline**.
@@ -13,7 +13,7 @@ Referência de requisitos do produto: [PRD.md](./docs/PRD.md).
 3. **Mobile-first para uso com uma mão:** botões e controles com alvo mínimo de `44px × 44px`, navegação por barra inferior (`<app-bottom-nav>`), inputs numéricos com `font-size: 16px` (evita auto-zoom no iOS) e modais em formato *bottom sheet*.
 4. **Atualização sem perda de foco:** edições em inputs numéricos/notas no modo treino (`src/views/workout-view.js`) atualizam o estado e apenas os badges necessários no DOM, sem re-renderizar o container.
 5. **Segurança e acessibilidade:** todo texto dinâmico inserido em `innerHTML` **deve** passar por `esc()` (`src/utils/format.js`); toda ação destrutiva exige confirmação via `<app-modal>`.
-6. **PWA auto-atualizável + bundle offline:** toda alteração em arquivos estáticos deve continuar compatível com o script de build (`scripts/build.mjs`) que versiona `sw.js`/`version.json` e empacota `dist/meus-treinos-offline.html`.
+6. **PWA auto-atualizável + bundle offline:** toda alteração em arquivos estáticos deve continuar compatível com o script de build (`scripts/build.mjs`) que versiona `sw.js`/`version.json` e empacota `dist/sisifo-treino-offline.html`.
 
 ## 3. Mapa de Diretórios
 ```text
@@ -56,7 +56,7 @@ docs/                       -> Documentação detalhada (ARCHITECTURE, DATA_MODE
 ```bash
 npm run lint:check   # Verifica sintaxe JS, JSONs, precache SW e ausência de URLs externas
 npm test             # Executa testes unitários (node --test)
-npm run build        # Gera dist/ (deploy Vercel) e dist/meus-treinos-offline.html
+npm run build        # Gera dist/ (deploy Vercel) e dist/sisifo-treino-offline.html
 ```
 
 ## 6. Documentação Complementar

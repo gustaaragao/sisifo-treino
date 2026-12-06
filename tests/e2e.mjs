@@ -34,7 +34,7 @@ async function runChromeSession(targetUrl, runAssertions) {
     throw new Error('Google Chrome ou Chromium não encontrado no ambiente para executar testes E2E.');
   }
 
-  const userDataDir = `/tmp/meus-treinos-e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const userDataDir = `/tmp/sisifo-treino-e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const chrome = spawn(
     chromeBin,
     [
@@ -159,14 +159,14 @@ async function testDistPWA() {
         document.querySelector("app-bottom-nav .nav-btn[data-tab=settings]").click();
         await new Promise(r => setTimeout(r, 400));
         const swReg = await navigator.serviceWorker.getRegistration();
-        const offlineHref = document.querySelector("a[download='meus-treinos-offline.html']")?.getAttribute("href");
+        const offlineHref = document.querySelector("a[download='sisifo-treino-offline.html']")?.getAttribute("href");
         const versionBadge = document.querySelectorAll(".card .badge")[0]?.textContent;
 
         return { definedAll, swRegistered: Boolean(swReg), offlineHref, versionBadge };
       })()`);
 
       console.log('E2E [dist/ PWA]:', JSON.stringify(res));
-      if (!res.definedAll || !res.swRegistered || res.offlineHref !== './meus-treinos-offline.html') {
+      if (!res.definedAll || !res.swRegistered || res.offlineHref !== './sisifo-treino-offline.html') {
         throw new Error(`Falha no E2E dist/ PWA: ${JSON.stringify(res)}`);
       }
     });
@@ -180,15 +180,15 @@ async function testDistPWA() {
 }
 
 async function testOfflineStandaloneFile() {
-  const offlinePath = path.join(DIST, 'meus-treinos-offline.html');
+  const offlinePath = path.join(DIST, 'sisifo-treino-offline.html');
   if (!fs.existsSync(offlinePath)) {
-    throw new Error('dist/meus-treinos-offline.html não existe. Rode `npm run build` primeiro.');
+    throw new Error('dist/sisifo-treino-offline.html não existe. Rode `npm run build` primeiro.');
   }
 
   const fileUrl = pathToFileURL(offlinePath).href;
   await runChromeSession(fileUrl, async (evalJS) => {
     const res = await evalJS(`(() => {
-      const isStandalone = Boolean(window.__MEUS_TREINOS_OFFLINE_BUNDLE__);
+      const isStandalone = Boolean(window.__SISIFO_TREINO_OFFLINE_BUNDLE__);
       const title = document.querySelector(".page-title")?.textContent;
       document.querySelector("[data-home-action=start][data-id=w_upper_a]").click();
       const wInp = document.querySelector("input[data-set-field=weight][data-ex='0'][data-set='0']");
@@ -201,8 +201,8 @@ async function testOfflineStandaloneFile() {
       return { isStandalone, title, chartCount };
     })()`);
 
-    console.log('E2E [meus-treinos-offline.html via file://]:', JSON.stringify(res));
-    if (!res.isStandalone || res.chartCount !== 2) {
+    console.log('E2E [sisifo-treino-offline.html via file://]:', JSON.stringify(res));
+    if (!res.isStandalone || res.title !== 'Sísifo Treino' || res.chartCount !== 2) {
       throw new Error(`Falha no E2E offline file://: ${JSON.stringify(res)}`);
     }
   });

@@ -1,6 +1,6 @@
-# Modelo de Dados e Invariantes — Meus Treinos
+# Modelo de Dados e Invariantes — Sísifo Treino
 
-Este documento descreve o esquema persistido no `IndexedDB` (`MeusTreinosDB/kv/state`) e espelhado em `localStorage` (`meus_treinos_app_state_v1`).
+Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/state`) e espelhado em `localStorage` (`sisifo_treino_state_v1`, com leitura legada de `meus_treinos_app_state_v1`).
 
 ## 1. Estrutura Raiz (`AppState`)
 
@@ -63,7 +63,7 @@ Este documento descreve o esquema persistido no `IndexedDB` (`MeusTreinosDB/kv/s
 ### `BackupPayload` (Exportação/Importação JSON)
 ```json
 {
-  "app": "Meus Treinos",
+  "app": "Sísifo Treino",
   "exportedAt": "2026-12-06T12:00:00.000Z",
   "data": { /* AppState */ }
 }
