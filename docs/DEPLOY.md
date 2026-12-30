@@ -16,7 +16,7 @@
 
 ---
 
-## 2. Automação completa: Releases, Changelog, GitHub Packages e APK Android
+## 2. Automação completa: Releases, Changelog e APK Android
 
 O repositório possui um pipeline unificado em `.github/workflows/release.yml` (que reutiliza `.github/workflows/build-apk.yml`) movido por **Conventional Commits**, sem nenhuma dependência npm adicional.
 
@@ -30,7 +30,6 @@ O repositório possui um pipeline unificado em `.github/workflows/release.yml` (
    - Roda `npm run lint:check`, `npm test`, `npm run build` e `npm run test:e2e`.
    - Atualiza `package.json`, `twa-manifest.json` (`appVersionName` + `appVersionCode` crescente `major*10000 + minor*100 + patch`) e `CHANGELOG.md`, criando o commit `chore(release): vX.Y.Z [skip ci]` e a tag `vX.Y.Z`.
    - Compila e assina o **APK Android (TWA)** automaticamente.
-   - Publica o pacote versionado **`@gustaaragao/sisifo-treino`** na aba **GitHub Packages** (usando apenas `GITHUB_TOKEN`, zero secrets extras).
    - Cria a **GitHub Release `vX.Y.Z`** com changelog categorizado e todos os arquivos prontos para download:
      - `sisifo-treino-vX.Y.Z.apk` e `sisifo-treino.apk` *(link fixo para a última versão: `https://github.com/gustaaragao/sisifo-treino/releases/latest/download/sisifo-treino.apk`)*
      - `sisifo-treino-offline-vX.Y.Z.html` e `sisifo-treino-offline.html`
@@ -69,7 +68,7 @@ Em **Settings → Secrets and variables → Actions** do repositório, cadastre:
 
 *(Se os secrets ainda não forem cadastrados, o workflow gera uma keystore temporária para teste — o APK funciona, mas exibirá a barra de URL do Chrome até configurar a keystore fixa + `assetlinks.json`.)*
 
-> **Importante (Permissões no GitHub):** garanta em **Settings → Actions → General → Workflow permissions** que a opção **Read and write permissions** esteja habilitada (ou que o token tenha `contents: write` e `packages: write`, já declarados em `.github/workflows/release.yml`).
+> **Importante (Permissões no GitHub):** garanta em **Settings → Actions → General → Workflow permissions** que a opção **Read and write permissions** esteja habilitada (ou que o token tenha `contents: write`, já declarado em `.github/workflows/release.yml`).
 
 ---
 

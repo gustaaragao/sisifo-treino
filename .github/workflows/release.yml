@@ -1,4 +1,4 @@
-name: Release Automática (Changelog, Packages e APK)
+name: Release Automática (Changelog e APK Android)
 
 on:
   push:
@@ -23,11 +23,6 @@ on:
         type: boolean
         required: false
         default: true
-      publish_package:
-        description: "Publicar pacote versionado no GitHub Packages"
-        type: boolean
-        required: false
-        default: true
 
 concurrency:
   group: release-main
@@ -35,7 +30,6 @@ concurrency:
 
 permissions:
   contents: write
-  packages: write
 
 jobs:
   plan:
@@ -138,10 +132,6 @@ jobs:
           (cd dist && zip -rq "${OUT}/files/sisifo-treino-pwa-v${VER}.zip" .)
           tar -czf "${OUT}/files/sisifo-treino-pwa-v${VER}.tar.gz" -C dist .
 
-          cp -R dist "${OUT}/dist"
-          cp CHANGELOG.md "${OUT}/CHANGELOG.md"
-          if [ -f README.md ]; then cp README.md "${OUT}/README.md"; fi
-
       - name: Enviar artefatos web da release
         uses: actions/upload-artifact@v4
         with:
@@ -161,67 +151,9 @@ jobs:
       artifact_name: sisifo-treino-android-apk
     secrets: inherit
 
-  publish-package:
-    name: Publicar pacote no GitHub Packages
-    needs: [plan, prepare-release]
-    if: needs.plan.outputs.should_release == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish_package == true)
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Baixar artefatos web da release
-        uses: actions/download-artifact@v4
-        with:
-          name: release-web-bundle
-          path: ${{ runner.temp }}/pkg-stage
-
-      - name: Configurar Node.js 24 para GitHub Packages
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          registry-url: "https://npm.pkg.github.com"
-
-      - name: Preparar e publicar pacote @owner/sisifo-treino
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO_OWNER: ${{ github.repository_owner }}
-          REPO_FULL: ${{ github.repository }}
-          VER: ${{ needs.plan.outputs.version }}
-        run: |
-          set -euo pipefail
-          STAGE="${RUNNER_TEMP}/pkg-stage"
-          OWNER_LOWER="$(echo "${REPO_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          PKG_NAME="@${OWNER_LOWER}/sisifo-treino"
-
-          node -e "
-            const fs = require('fs');
-            const pkg = {
-              name: '${PKG_NAME}',
-              version: '${VER}',
-              description: 'Sísifo Treino — Pacote de distribuição PWA offline-first (dist/ + cópia HTML única).',
-              homepage: 'https://sisifo-treino.vercel.app',
-              repository: {
-                type: 'git',
-                url: 'https://github.com/${REPO_FULL}.git'
-              },
-              files: ['dist/', 'CHANGELOG.md', 'README.md'],
-              publishConfig: {
-                registry: 'https://npm.pkg.github.com'
-              }
-            };
-            fs.writeFileSync('${STAGE}/package.json', JSON.stringify(pkg, null, 2) + '\n');
-          "
-
-          cd "${STAGE}"
-          if npm view "${PKG_NAME}@${VER}" version >/dev/null 2>&1; then
-            echo "Pacote ${PKG_NAME}@${VER} já publicado no GitHub Packages."
-          else
-            npm publish --access public || npm publish
-            echo "Publicado: ${PKG_NAME}@${VER}"
-          fi
-
   publish-release:
-    name: Publicar GitHub Release com APK, Offline HTML e Pacotes
-    needs: [plan, prepare-release, build-apk, publish-package]
+    name: Publicar GitHub Release com APK e Cópia Offline
+    needs: [plan, prepare-release, build-apk]
     if: always() && needs.plan.outputs.should_release == 'true' && needs.prepare-release.result == 'success' && (needs.build-apk.result == 'success' || needs.build-apk.result == 'skipped')
     runs-on: ubuntu-latest
 
@@ -247,9 +179,7 @@ jobs:
           VER_CODE: ${{ needs.plan.outputs.version_code }}
           APK_SHA256: ${{ needs.build-apk.outputs.apk_sha256 }}
           APK_SIGNED_RELEASE: ${{ needs.build-apk.outputs.signed_with_release }}
-          REPO_OWNER: ${{ github.repository_owner }}
           REPO_FULL: ${{ github.repository }}
-          PKG_RESULT: ${{ needs.publish-package.result }}
         run: |
           set -euo pipefail
           FILES_DIR="${RUNNER_TEMP}/release-final/files"
@@ -262,7 +192,6 @@ jobs:
 
           (cd "${FILES_DIR}" && sha256sum * > SHA256SUMS.txt)
 
-          OWNER_LOWER="$(echo "${REPO_OWNER}" | tr '[:upper:]' '[:lower:]')"
           {
             echo ""
             echo "### 📦 Downloads desta versão"
@@ -273,10 +202,7 @@ jobs:
               fi
             fi
             echo "- **Cópia 100% Offline (arquivo único):** \`sisifo-treino-offline-v${VER}.html\`"
-            echo "- **Pacote PWA completo (`dist/`):** \`sisifo-treino-pwa-v${VER}.zip\` e \`.tar.gz\`"
-            if [ "${PKG_RESULT}" = "success" ]; then
-              echo "- **GitHub Packages:** \`@${OWNER_LOWER}/sisifo-treino@${VER}\`"
-            fi
+            echo "- **Pacote PWA completo (\`dist/\`):** \`sisifo-treino-pwa-v${VER}.zip\` e \`.tar.gz\`"
             echo "- **Integridade:** \`SHA256SUMS.txt\`"
             echo ""
             echo "> 💡 **Já tem o app ou APK instalado?** Basta abrir **Configurações → ↻ Buscar e instalar atualizações** no celular (não precisa reinstalar o APK para receber alterações web)."
