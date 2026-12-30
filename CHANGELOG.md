@@ -1,0 +1,34 @@
+# Changelog — Sísifo Treino
+
+Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
+
+## v1.1.0 (2026-12-30)
+
+### ✨ Novidades
+- **ci:** automatizar releases, changelog, GitHub Packages e build de APK (`138f888`)
+- adicionar empacotamento Android APK (TWA), ícones PNG e CI de build (`362bce7`)
+- implementar backup avançado, cofre de auto-snapshots e atualização 1-clique (`fad798d`)
+- adicionar catálogo de exercícios com guia visual SVG e mapa muscular (`519f966`)
+- renomear app, PWA, storage e bundle offline para sisifo-treino (`d553429`)
+- adicionar auto-atualização PWA, versionamento e download de cópia offline (`5fdb491`)
+- implementar PWA de treinos offline em arquivo único HTML (`92465c6`)
+
+### ⚡ Melhorias e Visual
+- atualizar ícone de Sísifo empurrando a pedra e paleta monocromática em cinza (`211a8b9`)
+- aplicar identidade visual e tema Sísifo Treino (basalto e bronze) (`e3e0d78`)
+- componentizar UI com Web Components nativos e views desacopladas (`42c317d`)
+- criar camadas core (store/storage), utils puros e services (`2d9695f`)
+- extrair estilos modulares, assets e configuração PWA (manifest + sw) (`18598f4`)
+
+### 🔧 Manutenção e Documentação
+- atualizando frase da home (`0556dd9`)
+- remover vercel.json e tornar validação opcional em scripts/check.mjs (`66e45fb`)
+- atualizar URL sisifo-treino.vercel.app, testes E2E e CI (`3ab1e7e`)
+- remover workflow redundante da Vercel e usar integração nativa via vercel.json (`9145b1d`)
+- atualizando texto do index.html (`b2589a6`)
+- consolidar PRD em docs/PRD.md e atualizar referência em AGENTS.md (`d4e36a9`)
+- adicionar build Vercel, extrator offline HTML, E2E e pipelines GitHub Actions (`dffe3ac`)
+- criar documentação arquitetural e de contexto para IA (`e897b65`)
+- adicionar testes unitários nativos e atualizar documentação da arquitetura (`3f2b0d8`)
+- adicionar README com funcionalidades e guia de instalação mobile (`c95f252`)
+- adicionar PRD inicial do aplicativo de treinos (`1914174`)
