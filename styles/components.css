@@ -1368,3 +1368,464 @@
   border: 1px solid var(--primary-border);
   box-shadow: var(--shadow-card);
 }
+
+/* === Tipos de série (W/D/F), barra de ações do exercício e presets === */
+.set-type-pill {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.set-type-pill:hover { background: var(--bg-surface-hover); }
+
+.set-type-warmup {
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.1);
+  color: #fde68a;
+}
+
+.set-type-dropset {
+  border-color: rgba(96, 165, 250, 0.45);
+  background: rgba(96, 165, 250, 0.12);
+  color: #bfdbfe;
+}
+
+.set-type-failure {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: #fca5a5;
+}
+
+.set-row-warmup {
+  border-style: dashed;
+  border-color: rgba(250, 204, 21, 0.32);
+}
+
+.badge-warmup-mini {
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  border-color: rgba(250, 204, 21, 0.4);
+  background: rgba(250, 204, 21, 0.1);
+  color: #fde68a;
+}
+
+.set-type-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.set-type-option {
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.set-type-option:hover { background: var(--bg-surface-hover); }
+.set-type-option.active { border-color: var(--primary-border); background: var(--primary-soft); }
+
+.exercise-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.exercise-actions-bar > .btn:not(.btn-icon) {
+  flex: 1 1 auto;
+}
+
+.rest-presets-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.checkbox-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+}
+
+.set-type-option-danger {
+  border-color: var(--danger-border);
+  color: #fca5a5;
+}
+
+/* === Calculadora Visual de Anilhas === */
+.plate-calc-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.plate-calc-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.barbell-diagram {
+  display: flex;
+  align-items: center;
+  height: 92px;
+  padding: 6px 4px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+}
+
+.barbell-shaft {
+  width: 48px;
+  height: 10px;
+  background: linear-gradient(180deg, #a1a1aa, #52525b);
+  border-radius: 4px 0 0 4px;
+  flex-shrink: 0;
+}
+
+.barbell-collar {
+  width: 10px;
+  height: 26px;
+  background: #d4d4d8;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.barbell-sleeve {
+  position: relative;
+  flex: 1;
+  min-width: 160px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 6px;
+}
+
+.barbell-sleeve::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 12px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #71717a, #3f3f46);
+  border-radius: 0 4px 4px 0;
+  z-index: 0;
+}
+
+.barbell-plate {
+  position: relative;
+  z-index: 1;
+  min-width: 24px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #e4e4e7, #a1a1aa);
+  color: #09090b;
+  border: 1px solid #fafafa;
+  font-size: 0.7rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.plate-breakdown-text {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.plate-breakdown-text strong { color: var(--text); }
+
+/* === RIR/RPE, Notas Fixas, Referência Anterior e Sobrecarga Progressiva === */
+.effort-pill {
+  min-height: 44px;
+  min-width: 48px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.effort-pill:hover { background: var(--bg-surface-hover); color: var(--text); }
+
+.effort-pill.filled {
+  border-style: solid;
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+  color: #fafafa;
+}
+
+.set-prev-hint {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-subtle);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.pinned-note-banner {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(212, 212, 216, 0.07);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.38;
+}
+
+.pinned-note-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-right: 6px;
+}
+
+.pinned-note-add-btn {
+  margin-top: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--text-subtle);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.pinned-note-add-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.progression-banner {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.progression-banner.progression-up {
+  border-color: var(--primary-border);
+  background: linear-gradient(135deg, rgba(212, 212, 216, 0.12), var(--bg-input));
+}
+
+.progression-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+/* === Mapa Corporal Heatmap & Volume Muscular === */
+.mm-region.mm-clickable { cursor: pointer; }
+.mm-region.mm-heat-0 { fill: #202026; stroke: #33333c; }
+.mm-region.mm-heat-1 { fill: #45454e; stroke: #60606b; }
+.mm-region.mm-heat-2 { fill: #767682; stroke: #9898a6; }
+.mm-region.mm-heat-3 { fill: #b4b4be; stroke: #d4d4dc; }
+.mm-region.mm-heat-4 { fill: #f4f4f5; stroke: #ffffff; stroke-width: 1.3; }
+.mm-region.mm-selected { stroke: #ffffff; stroke-width: 2.2; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.55)); }
+
+.mm-dot-heat-0 { background: #202026; box-shadow: 0 0 0 1px #3f3f46; }
+.mm-dot-heat-1 { background: #45454e; }
+.mm-dot-heat-2 { background: #767682; }
+.mm-dot-heat-3 { background: #b4b4be; }
+.mm-dot-heat-4 { background: #f4f4f5; box-shadow: 0 0 0 1px #ffffff; }
+
+.muscle-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.muscle-bar-item {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.muscle-bar-item:hover { background: var(--bg-surface-hover); }
+.muscle-bar-item.selected { border-color: var(--primary-border); background: var(--primary-soft); }
+
+.muscle-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.muscle-bar-name { font-weight: 700; }
+
+.muscle-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  overflow: hidden;
+}
+
+.muscle-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #71717a, #e4e4e7);
+}
+
+.muscle-band-ideal { background: var(--primary-soft); color: #f4f4f5; border-color: var(--primary-border); }
+.muscle-band-high { background: rgba(250, 204, 21, 0.1); color: #fde68a; border-color: rgba(250, 204, 21, 0.4); }
+.muscle-band-over { background: var(--danger-soft); color: #fca5a5; border-color: var(--danger-border); }
+.muscle-band-low { background: var(--bg-input); color: var(--text-subtle); }
+
+.muscle-detail-card {
+  border-color: var(--primary-border);
+}
+
+/* === Calendário Mensal, PR Board, Gráfico ativo e Comparação de Sessão === */
+.chart-point.is-active .chart-dot-halo {
+  opacity: 0.9;
+}
+
+.month-calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.month-calendar-title {
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.month-calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-subtle);
+  margin-bottom: 6px;
+}
+
+.month-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cal-cell {
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.cal-day {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.cal-day:hover { background: var(--bg-surface); color: var(--text); }
+.cal-day.has-session { background: var(--success-soft); border-color: var(--success-border); color: #fafafa; }
+.cal-day.is-today { border-color: var(--primary); }
+.cal-day.is-selected { background: var(--primary); border-color: var(--primary); color: #09090b; }
+
+.cal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f4f4f5;
+}
+
+.cal-day.is-selected .cal-dot { background: #09090b; }
+
+.pr-board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pr-board-item {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.session-comp-banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+}
+
+.history-subtabs {
+  margin-bottom: 12px;
+}

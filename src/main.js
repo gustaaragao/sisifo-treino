@@ -2,6 +2,7 @@ import './components/bottom-nav.js';
 import './components/exercise-demo.js';
 import './components/line-chart.js';
 import './components/modal-dialog.js';
+import './components/month-calendar.js';
 import './components/muscle-map.js';
 import './components/rest-timer-bar.js';
 import './components/toast-stack.js';
@@ -12,6 +13,7 @@ import { TABS } from './core/constants.js';
 import { storage } from './core/storage.js';
 import { store } from './core/store.js';
 import { showToast } from './components/toast-stack.js';
+import { setKeepScreenOn } from './utils/feedback.js';
 import { initPWA } from './utils/pwa.js';
 import { mountHistoryView } from './views/history-view.js';
 import { mountHomeView } from './views/home-view.js';
@@ -42,17 +44,25 @@ function renderActiveView() {
   currentCleanup = mountFn(container);
 }
 
+function syncScreenAwake({ force = false } = {}) {
+  const shouldKeepOn = Boolean(store.state.activeSession) && store.state.settings?.keepScreenOn !== false;
+  setKeepScreenOn(shouldKeepOn, { force });
+}
+
 async function bootstrap() {
   initPWA();
 
   store.subscribe(({ reason }) => {
     if (reason === 'meta') return; // atualização silenciosa (ex.: digitação em input)
+    syncScreenAwake();
     renderActiveView();
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       storage.save(store.state);
+    } else {
+      syncScreenAwake({ force: true });
     }
   });
 

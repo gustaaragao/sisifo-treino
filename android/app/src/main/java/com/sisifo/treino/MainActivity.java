@@ -1,8 +1,12 @@
 package com.sisifo.treino;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -10,6 +14,7 @@ import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -20,6 +25,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
@@ -34,10 +41,19 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://" + ASSETS_HOST + "/assets/www/index.html";
     private static final int REQ_FILE_CHOOSER = 1001;
     private static final int REQ_SAVE_FILE = 1002;
+    private static final int REQ_POST_NOTIFICATIONS = 1003;
+    private static final int REST_ALARM_REQ_CODE = 4101;
+
+    private static volatile boolean foreground = false;
+
+    static boolean isForeground() {
+        return foreground;
+    }
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingSaveContent;
+    private boolean askedNotificationPermission;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -46,6 +62,7 @@ public class MainActivity extends Activity {
 
         getWindow().setStatusBarColor(Color.parseColor("#0A0A0B"));
         getWindow().setNavigationBarColor(Color.parseColor("#0A0A0B"));
+        RestAlertReceiver.ensureChannels(this);
 
         webView = new WebView(this);
         webView.setLayoutParams(new ViewGroup.LayoutParams(
@@ -110,7 +127,9 @@ public class MainActivity extends Activity {
                     intent.setType("*/*");
                     intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
                             "application/json",
-                            "text/plain",
+                            "text/*",
+                            "application/csv",
+                            "application/vnd.ms-excel",
                             "application/octet-stream"
                     });
                     startActivityForResult(intent, REQ_FILE_CHOOSER);
@@ -207,12 +226,56 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        foreground = true;
+        RestAlertReceiver.cancelNotification(this);
+    }
+
+    @Override
+    protected void onPause() {
+        foreground = false;
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
+        foreground = false;
         if (webView != null) {
+            webView.removeJavascriptInterface("SisifoAndroid");
             webView.destroy();
             webView = null;
         }
         super.onDestroy();
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || askedNotificationPermission) return;
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        askedNotificationPermission = true;
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            ActivityCompat.requestPermissions(
+                    MainActivity.this,
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    REQ_POST_NOTIFICATIONS
+            );
+        });
+    }
+
+    private PendingIntent buildRestAlertPendingIntent(String label, boolean sound, boolean vibrate) {
+        Intent intent = new Intent(this, RestAlertReceiver.class);
+        intent.putExtra(RestAlertReceiver.EXTRA_LABEL, label != null ? label : "Descanso");
+        intent.putExtra(RestAlertReceiver.EXTRA_SOUND, sound);
+        intent.putExtra(RestAlertReceiver.EXTRA_VIBRATE, vibrate);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getBroadcast(this, REST_ALARM_REQ_CODE, intent, flags);
     }
 
     private String sanitizeFilename(String filename) {
@@ -272,7 +335,14 @@ public class MainActivity extends Activity {
                 shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Backup Sísifo Treino");
                 shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-                runOnUiThread(() -> startActivity(Intent.createChooser(shareIntent, "Compartilhar backup")));
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    try {
+                        startActivity(Intent.createChooser(shareIntent, "Compartilhar backup"));
+                    } catch (Exception ignored) {
+                        Toast.makeText(MainActivity.this, "Nenhum app disponível para compartilhar.", Toast.LENGTH_SHORT).show();
+                    }
+                });
                 return true;
             } catch (Exception e) {
                 return false;
@@ -286,9 +356,10 @@ public class MainActivity extends Activity {
             final String safeMime = (mimeType != null && !mimeType.trim().isEmpty())
                     ? mimeType
                     : "application/json";
-            pendingSaveContent = content;
 
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                pendingSaveContent = content;
                 try {
                     Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -323,6 +394,113 @@ public class MainActivity extends Activity {
                     vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1));
                 } else {
                     vibrator.vibrate(pattern, -1);
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean setKeepScreenOn(final boolean enabled) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (enabled) {
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } else {
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean scheduleRestAlert(
+                final long delayMs,
+                final String label,
+                final boolean soundEnabled,
+                final boolean vibrationEnabled
+        ) {
+            try {
+                if (delayMs < 1000L) return false;
+                requestNotificationPermissionIfNeeded();
+                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+                if (am == null) return false;
+
+                PendingIntent pi = buildRestAlertPendingIntent(label, soundEnabled, vibrationEnabled);
+                am.cancel(pi);
+                long triggerAt = System.currentTimeMillis() + delayMs;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                } else {
+                    am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean cancelRestAlert() {
+            try {
+                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+                if (am != null) {
+                    Intent intent = new Intent(MainActivity.this, RestAlertReceiver.class);
+                    int flags = PendingIntent.FLAG_NO_CREATE;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        flags |= PendingIntent.FLAG_IMMUTABLE;
+                    }
+                    PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, REST_ALARM_REQ_CODE, intent, flags);
+                    if (pi != null) {
+                        am.cancel(pi);
+                        pi.cancel();
+                    }
+                }
+                RestAlertReceiver.cancelNotification(MainActivity.this);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @SuppressWarnings("deprecation")
+        @JavascriptInterface
+        public boolean haptic(final String style) {
+            try {
+                Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                if (vibrator == null || !vibrator.hasVibrator()) return false;
+                String s = style != null ? style.trim().toLowerCase() : "light";
+
+                if ("success".equals(s)) {
+                    long[] pat = new long[]{0L, 22L, 55L, 42L};
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vibrator.vibrate(VibrationEffect.createWaveform(pat, -1));
+                    } else {
+                        vibrator.vibrate(pat, -1);
+                    }
+                    return true;
+                }
+                if ("warning".equals(s)) {
+                    long[] pat = new long[]{0L, 55L, 65L, 55L};
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vibrator.vibrate(VibrationEffect.createWaveform(pat, -1));
+                    } else {
+                        vibrator.vibrate(pat, -1);
+                    }
+                    return true;
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    int effect = "medium".equals(s)
+                            ? VibrationEffect.EFFECT_CLICK
+                            : VibrationEffect.EFFECT_TICK;
+                    vibrator.vibrate(VibrationEffect.createPredefined(effect));
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    long dur = "medium".equals(s) ? 30L : 15L;
+                    vibrator.vibrate(VibrationEffect.createOneShot(dur, VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    vibrator.vibrate("medium".equals(s) ? 30L : 15L);
                 }
                 return true;
             } catch (Exception e) {

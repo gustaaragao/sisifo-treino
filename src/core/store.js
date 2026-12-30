@@ -49,6 +49,11 @@ export function normalizeState(raw) {
     plans,
     exerciseLibrary: Array.isArray(raw.exerciseLibrary) ? raw.exerciseLibrary : [],
     sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
+    bodyMetrics: Array.isArray(raw.bodyMetrics)
+      ? raw.bodyMetrics
+        .filter((m) => m && typeof m === 'object' && m.date)
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      : [],
     activeSession: raw.activeSession || null,
     settings: {
       ...def.settings,
@@ -77,8 +82,16 @@ class AppStore {
       tab: TABS.HOME,
       historySubTab: 'sessions',
       selectedProgressExercise: '',
+      progressRange: 'all',
+      historySearch: '',
+      historyDateFilter: '',
+      calendarMonthOffset: 0,
+      prMuscleFilter: 'all',
       weekOffset: 0,
-      editingWorkoutId: null
+      editingWorkoutId: null,
+      musclePeriod: 'week',
+      muscleMode: 'effective',
+      selectedMuscleId: ''
     };
     this.listeners = new Set();
   }
@@ -160,6 +173,11 @@ class AppStore {
       entry.secondaryMuscles = ex.secondaryMuscles;
     }
     if (ex.equipment) entry.equipment = ex.equipment;
+    if (typeof ex.pinnedNote === 'string') {
+      const cleaned = ex.pinnedNote.trim();
+      if (cleaned) entry.pinnedNote = cleaned;
+      else delete entry.pinnedNote;
+    }
 
     if (idx >= 0) {
       this.state.exerciseLibrary[idx] = entry;
@@ -167,6 +185,23 @@ class AppStore {
       this.state.exerciseLibrary.push(entry);
       this.state.exerciseLibrary.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     }
+  }
+
+  getExercisePinnedNote(exerciseName) {
+    const key = (exerciseName || '').trim().toLowerCase();
+    if (!key) return '';
+    const item = this.state.exerciseLibrary.find((entry) => (entry.name || '').trim().toLowerCase() === key);
+    return item?.pinnedNote || '';
+  }
+
+  setExercisePinnedNote(exerciseOrName, noteText) {
+    const ex = typeof exerciseOrName === 'string' ? { name: exerciseOrName } : (exerciseOrName || {});
+    const name = (ex.name || '').trim();
+    if (!name) return '';
+    const cleaned = String(noteText || '').trim();
+    this.registerExerciseInLibrary({ ...ex, name, pinnedNote: cleaned });
+    this.persist({ render: true });
+    return cleaned;
   }
 
   async resetAll() {

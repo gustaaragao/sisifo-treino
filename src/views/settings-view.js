@@ -20,6 +20,7 @@ import {
   getBackupHealth,
   mergeBackupState,
   parseBackupJSON,
+  parseExternalCSV,
   shareBackupJSON
 } from '../services/backup.js';
 import { restTimer } from '../services/rest-timer.js';
@@ -171,11 +172,17 @@ export function mountSettingsView(container) {
         <button type="button" class="btn btn-secondary btn-sm" data-set-action="paste-backup">📥 Colar JSON</button>
       </div>
 
-      <button type="button" class="btn btn-secondary btn-sm btn-block" data-set-action="export-csv">
-        📊 Exportar histórico em planilha (.csv)
-      </button>
+      <div class="backup-actions-grid">
+        <button type="button" class="btn btn-secondary btn-sm" data-set-action="export-csv">
+          📊 Exportar CSV
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" data-set-action="import-csv">
+          📥 Importar CSV (Strong/Hevy)
+        </button>
+      </div>
 
       <input id="settings-import-file" type="file" accept="application/json,.json,text/plain,.txt" class="sr-only" />
+      <input id="settings-import-csv-file" type="file" accept=".csv,text/csv,text/plain" class="sr-only" />
     </section>
 
     <section class="card" id="settings-snapshots-card">
@@ -213,6 +220,23 @@ export function mountSettingsView(container) {
         </div>
       </div>
 
+      <div class="field">
+        <label>Escala de esforço por série</label>
+        <div class="segmented" style="margin-bottom:0;">
+          <button type="button" class="segmented-btn ${(s.effortScale || 'rir') === 'rir' ? 'active' : ''}" data-set-action="effort-scale" data-val="rir">RIR</button>
+          <button type="button" class="segmented-btn ${s.effortScale === 'rpe' ? 'active' : ''}" data-set-action="effort-scale" data-val="rpe">RPE</button>
+          <button type="button" class="segmented-btn ${s.effortScale === 'off' ? 'active' : ''}" data-set-action="effort-scale" data-val="off">Desativado</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Fórmula de 1RM estimado</label>
+        <div class="segmented" style="margin-bottom:0;">
+          <button type="button" class="segmented-btn ${(s.oneRepMaxFormula || 'epley') === 'epley' ? 'active' : ''}" data-set-action="orm-formula" data-val="epley">Epley (Padrão)</button>
+          <button type="button" class="segmented-btn ${s.oneRepMaxFormula === 'brzycki' ? 'active' : ''}" data-set-action="orm-formula" data-val="brzycki">Brzycki</button>
+        </div>
+      </div>
+
       <div class="field" style="margin-bottom:0;">
         <label for="default-rest-input">Descanso padrão (segundos)</label>
         <div style="display:flex;gap:8px;align-items:center;">
@@ -225,11 +249,18 @@ export function mountSettingsView(container) {
     </section>
 
     <section class="card">
-      <div class="section-label"><span>Alertas do cronômetro de descanso</span></div>
+      <div class="section-label"><span>Alertas e tela durante o treino</span></div>
+      <div class="switch-row">
+        <div>
+          <div style="font-weight:700;">Manter tela acesa no treino</div>
+          <div class="text-xs text-muted">Evita o celular bloquear enquanto o treino estiver ativo</div>
+        </div>
+        <button type="button" class="switch ${s.keepScreenOn !== false ? 'on' : ''}" role="switch" aria-checked="${s.keepScreenOn !== false}" aria-label="Ativar ou desativar tela acesa no treino" data-set-action="toggle" data-key="keepScreenOn"></button>
+      </div>
       <div class="switch-row">
         <div>
           <div style="font-weight:700;">Som ao terminar descanso</div>
-          <div class="text-xs text-muted">Bipe suave gerado localmente</div>
+          <div class="text-xs text-muted">Bipe suave e notificação nativa no APK</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <button type="button" class="btn btn-secondary btn-sm" data-set-action="test-sound">Testar</button>
@@ -263,6 +294,7 @@ export function mountSettingsView(container) {
 
   let destroyed = false;
   const fileInput = container.querySelector('#settings-import-file');
+  const csvFileInput = container.querySelector('#settings-import-csv-file');
   const pwaCard = container.querySelector('#settings-pwa-card');
   const snapshotsWrap = container.querySelector('#snapshots-list-wrap');
   const persistBadge = container.querySelector('#storage-persist-badge');
@@ -342,6 +374,43 @@ export function mountSettingsView(container) {
     pwaCard.innerHTML = renderPwaCardContent(nextPwa);
   });
 
+  const onCsvFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = parseExternalCSV(reader.result, { defaultUnit: store.state.settings.unit || 'kg' });
+        const fmtLabels = { strong: 'Strong', hevy: 'Hevy', sisifo: 'Sísifo Treino' };
+        getModal().confirm({
+          title: `Importar CSV (${fmtLabels[parsed.format] || parsed.format})?`,
+          message: `Foram detectadas ${parsed.sessions.length} sessão(ões) (${parsed.rowsImported} séries). Elas serão mescladas ao seu histórico sem apagar treinos existentes (um snapshot automático será criado antes).`,
+          confirmText: 'Importar sessões',
+          onConfirm: async () => {
+            await storage.saveSnapshot(store.state, {
+              reason: 'before_import',
+              label: `Antes de importar CSV (${fmtLabels[parsed.format] || 'CSV'})`
+            }).catch(() => {});
+            const incoming = {
+              plans: [],
+              sessions: parsed.sessions,
+              exerciseLibrary: [],
+              settings: {}
+            };
+            const { state: merged, report } = mergeBackupState(store.state, incoming);
+            store.setState(merged, { render: true });
+            showToast(`CSV importado! +${report.sessionsAdded} treino(s) adicionado(s).`);
+          }
+        });
+      } catch (err) {
+        showToast(err.message || 'Não foi possível importar o arquivo CSV.', true);
+      }
+    };
+    reader.readAsText(file);
+  };
+
   const onFileChange = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -392,6 +461,15 @@ export function mountSettingsView(container) {
       store.state.settings.weightStep = Number(btn.dataset.val);
       showToast(`Incremento ajustado para ${formatNumber(store.state.settings.weightStep, 1)} ${store.state.settings.unit}.`);
       store.persist({ render: true });
+    } else if (act === 'effort-scale') {
+      store.state.settings.effortScale = btn.dataset.val;
+      const labels = { rir: 'RIR (Reps na reserva)', rpe: 'RPE (Esforço percebido)', off: 'Desativado' };
+      showToast(`Escala de esforço: ${labels[btn.dataset.val] || btn.dataset.val}.`);
+      store.persist({ render: true });
+    } else if (act === 'orm-formula') {
+      store.state.settings.oneRepMaxFormula = btn.dataset.val === 'brzycki' ? 'brzycki' : 'epley';
+      showToast(`Fórmula de 1RM: ${btn.dataset.val === 'brzycki' ? 'Brzycki' : 'Epley'}.`);
+      store.persist({ render: true });
     } else if (act === 'preset-rest') {
       store.state.settings.defaultRest = Number(btn.dataset.val);
       showToast(`Descanso padrão: ${store.state.settings.defaultRest}s.`);
@@ -438,6 +516,8 @@ export function mountSettingsView(container) {
       if (res.ok) {
         showToast(res.method === 'share' ? 'Planilha CSV compartilhada!' : 'Planilha CSV baixada!');
       }
+    } else if (act === 'import-csv') {
+      csvFileInput?.click();
     } else if (act === 'create-snapshot') {
       await storage.saveSnapshot(store.state, {
         reason: 'manual',
@@ -513,12 +593,14 @@ export function mountSettingsView(container) {
   };
 
   fileInput.addEventListener('change', onFileChange);
+  csvFileInput?.addEventListener('change', onCsvFileChange);
   container.addEventListener('input', onInput);
   container.addEventListener('click', onClick);
   return () => {
     destroyed = true;
     unsubscribePwa();
     fileInput.removeEventListener('change', onFileChange);
+    csvFileInput?.removeEventListener('change', onCsvFileChange);
     container.removeEventListener('input', onInput);
     container.removeEventListener('click', onClick);
   };

@@ -144,23 +144,58 @@ async function testDistPWA() {
       const res = await evalJS(`(async () => {
         const expected = [
           "app-bottom-nav", "app-rest-timer", "app-toast-stack",
-          "app-modal", "app-update-banner", "app-week-strip", "app-line-chart",
-          "app-muscle-map", "app-exercise-demo"
+          "app-modal", "app-update-banner", "app-week-strip", "app-month-calendar",
+          "app-line-chart", "app-muscle-map", "app-exercise-demo"
         ];
         const definedAll = expected.every(n => Boolean(customElements.get(n)));
 
-        // Fluxo de treino + guia visual + conclusão + PR + gráfico
+        // Fluxo de treino + guia visual + calculadora de anilhas + aquecimento + RIR + nota fixa + conclusão
         document.querySelector("[data-home-action=start][data-id=w_push]").click();
         document.querySelector("[data-action=exercise-info][data-ex='0']").click();
         const hasDemoSvg = Boolean(document.querySelector("app-modal app-exercise-demo svg"));
         const hasMuscleMapSvg = Boolean(document.querySelector("app-modal app-muscle-map svg"));
         document.querySelector("app-modal [data-modal-action=close]").click();
 
+        // Edita carga sem perder foco e testa gerador de aquecimento + calculadora de anilhas
         const wInp = document.querySelector("input[data-set-field=weight][data-ex='0'][data-set='0']");
-        wInp.value = "50"; wInp.dispatchEvent(new Event("input", { bubbles: true }));
-        document.querySelector("[data-action=toggle-set][data-ex='0'][data-set='0']").click();
+        wInp.focus();
+        wInp.value = "80"; wInp.dispatchEvent(new Event("input", { bubbles: true }));
+        const keptFocus = document.activeElement === wInp;
+
+        document.querySelector("[data-action=open-plate-calc][data-ex='0']").click();
+        const hasPlateDiagram = Boolean(document.querySelector("app-modal .barbell-diagram"));
+        document.querySelector("app-modal [data-modal-action=close]").click();
+
+        document.querySelector("[data-action=generate-warmup][data-ex='0']").click();
+        const warmupCount = document.querySelectorAll(".set-row-warmup").length;
+
+        // Marca 1ª e 2ª séries válidas com RIRs diferentes para garantir ausência de vazamento de listener em <app-modal>
+        const firstWorkingIdx = warmupCount;
+        const secondWorkingIdx = warmupCount + 1;
+        document.querySelector(\`[data-action=pick-set-rir][data-ex='0'][data-set='\${firstWorkingIdx}']\`).click();
+        document.querySelector("app-modal [data-pick-rir='1']").click();
+        document.querySelector(\`[data-action=pick-set-rir][data-ex='0'][data-set='\${secondWorkingIdx}']\`).click();
+        document.querySelector("app-modal [data-pick-rir='3']").click();
+        const rir1Text = document.querySelector(\`[data-action=pick-set-rir][data-ex='0'][data-set='\${firstWorkingIdx}']\`)?.textContent?.trim();
+        const rir2Text = document.querySelector(\`[data-action=pick-set-rir][data-ex='0'][data-set='\${secondWorkingIdx}']\`)?.textContent?.trim();
+        const hasRirFilled = rir1Text === 'RIR 1' && rir2Text === 'RIR 3';
+
+        document.querySelector(\`[data-action=toggle-set][data-ex='0'][data-set='\${firstWorkingIdx}']\`).click();
         document.querySelector("[data-action=finish-workout]").click();
-        document.querySelector("app-modal [data-modal-action=confirm]").click();
+        document.querySelector("app-modal #btn-confirm-finish").click();
+
+        // Verifica abas de histórico: Calendário mensal, Músculos (heatmap), Progresso (1RM), Recordes e Corpo
+        const hasMonthCal = Boolean(document.querySelector("app-month-calendar .month-calendar-grid"));
+        document.querySelector("[data-hist-action=subtab][data-sub=muscles]").click();
+        const hasHeatmap = Boolean(document.querySelector("#history-muscle-heatmap svg"));
+        document.querySelector("[data-hist-action=subtab][data-sub=records]").click();
+        const prBoardCount = document.querySelectorAll(".pr-board-item").length;
+        document.querySelector("[data-hist-action=subtab][data-sub=body]").click();
+        document.querySelector("[data-hist-action=add-body-metric]").click();
+        const bmInp = document.querySelector("app-modal #bm-weight");
+        bmInp.value = "78.5";
+        document.querySelector("app-modal #body-metric-form").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+        const hasBodyChart = Boolean(document.querySelector("#chart-body-weight svg.chart-svg"));
 
         // Verifica catálogo filtrável na aba Fichas
         document.querySelector("app-bottom-nav .nav-btn[data-tab=plans]").click();
@@ -168,7 +203,7 @@ async function testDistPWA() {
         const catalogItemsCount = document.querySelectorAll("app-modal .picker-item").length;
         document.querySelector("app-modal [data-modal-action=close]").click();
 
-        // Vai para Ajustes e verifica versão injetada + link offline + SW + backup + auto-snapshot
+        // Vai para Ajustes e verifica versão injetada + link offline + SW + backup + CSV import + auto-snapshot
         document.querySelector("app-bottom-nav .nav-btn[data-tab=settings]").click();
         await new Promise(r => setTimeout(r, 500));
         const swReg = await navigator.serviceWorker.getRegistration();
@@ -177,12 +212,15 @@ async function testDistPWA() {
         const injectedVersion = window.__SISIFO_TREINO_VERSION__ || null;
         const snapshotItems = document.querySelectorAll("#snapshots-list-wrap .snapshot-item").length;
         const hasShareBackupBtn = Boolean(document.querySelector("[data-set-action=share-backup]"));
+        const hasCsvImportBtn = Boolean(document.querySelector("[data-set-action=import-csv]"));
         const hasApkInfoBtn = Boolean(document.querySelector("[data-set-action=apk-info]"));
 
         return {
-          definedAll, hasDemoSvg, hasMuscleMapSvg, catalogItemsCount,
+          definedAll, hasDemoSvg, hasMuscleMapSvg, keptFocus, hasPlateDiagram,
+          warmupCount, hasRirFilled, hasMonthCal, hasHeatmap, prBoardCount,
+          hasBodyChart, catalogItemsCount,
           swRegistered: Boolean(swReg), offlineHref, versionBadge,
-          injectedVersion, snapshotItems, hasShareBackupBtn, hasApkInfoBtn
+          injectedVersion, snapshotItems, hasShareBackupBtn, hasCsvImportBtn, hasApkInfoBtn
         };
       })()`);
 
@@ -191,11 +229,20 @@ async function testDistPWA() {
         !res.definedAll ||
         !res.hasDemoSvg ||
         !res.hasMuscleMapSvg ||
+        !res.keptFocus ||
+        !res.hasPlateDiagram ||
+        res.warmupCount < 2 ||
+        !res.hasRirFilled ||
+        !res.hasMonthCal ||
+        !res.hasHeatmap ||
+        res.prBoardCount < 1 ||
+        !res.hasBodyChart ||
         res.catalogItemsCount < 80 ||
         !res.swRegistered ||
         !res.injectedVersion ||
         res.snapshotItems < 1 ||
         !res.hasShareBackupBtn ||
+        !res.hasCsvImportBtn ||
         !res.hasApkInfoBtn ||
         res.offlineHref !== './sisifo-treino-offline.html'
       ) {
@@ -227,14 +274,14 @@ async function testOfflineStandaloneFile() {
       wInp.value = "60"; wInp.dispatchEvent(new Event("input", { bubbles: true }));
       document.querySelector("[data-action=toggle-set][data-ex='0'][data-set='0']").click();
       document.querySelector("[data-action=finish-workout]").click();
-      document.querySelector("app-modal [data-modal-action=confirm]").click();
+      document.querySelector("app-modal #btn-confirm-finish").click();
       document.querySelector("[data-hist-action=subtab][data-sub=progress]").click();
       const chartCount = document.querySelectorAll("app-line-chart svg.chart-svg").length;
       return { isStandalone, title, chartCount };
     })()`);
 
     console.log('E2E [sisifo-treino-offline.html via file://]:', JSON.stringify(res));
-    if (!res.isStandalone || res.title !== 'Sísifo Treino' || res.chartCount !== 2) {
+    if (!res.isStandalone || res.title !== 'Sísifo Treino' || res.chartCount < 3) {
       throw new Error(`Falha no E2E offline file://: ${JSON.stringify(res)}`);
     }
   });

@@ -14,10 +14,10 @@ import {
   formatVolume,
   roundClean
 } from '../../utils/format.js';
-import { convertWeight, estimateOneRepMax } from '../../utils/workout-math.js';
+import { convertWeight, estimateOneRepMax, isWarmupSet } from '../../utils/workout-math.js';
 import { getModal } from '../modal-dialog.js';
 
-function collectExerciseHistory(sessions, exerciseName, displayUnit) {
+function collectExerciseHistory(sessions, exerciseName, displayUnit, formula = 'epley') {
   const key = (exerciseName || '').trim().toLowerCase();
   if (!key) return [];
 
@@ -29,7 +29,7 @@ function collectExerciseHistory(sessions, exerciseName, displayUnit) {
   for (const sess of sorted) {
     const ex = (sess.exercises || []).find((item) => (item.name || '').trim().toLowerCase() === key);
     if (!ex) continue;
-    const completed = (ex.sets || []).filter((st) => st.completed);
+    const completed = (ex.sets || []).filter((st) => st.completed && !isWarmupSet(st));
     if (!completed.length) continue;
 
     const dt = sess.finishedAt || sess.startedAt;
@@ -61,12 +61,12 @@ function collectExerciseHistory(sessions, exerciseName, displayUnit) {
         const w = convertWeight(st.weight, sessUnit, displayUnit);
         const r = Number(st.reps) || 0;
         if (w > maxWeight) maxWeight = w;
-        const est = estimateOneRepMax(w, r);
+        const est = estimateOneRepMax(w, r, formula);
         if (est > best1RM) best1RM = est;
         totalVol += w * r;
         return {
           text: w > 0 ? `${formatNumber(w)} ${displayUnit} × ${r}` : `${r} reps`,
-          hasPR: Boolean(st.prWeight || st.prReps)
+          hasPR: Boolean(st.prWeight || st.prReps || st.pr1RM)
         };
       });
 
@@ -234,7 +234,8 @@ export function openExerciseDetailModal(exerciseOrName, {
   const modal = getModal();
   const meta = resolveExerciseMetadata(exerciseOrName, store.state.exerciseLibrary);
   const unit = store.state.settings.unit || 'kg';
-  const entries = collectExerciseHistory(store.state.sessions, meta.name, unit);
+  const formula = store.state.settings.oneRepMaxFormula || 'epley';
+  const entries = collectExerciseHistory(store.state.sessions, meta.name, unit, formula);
   const subtitle = formatExerciseMetaLine(meta) || (meta.isCustom ? 'Exercício personalizado' : '');
 
   let activeTab = initialTab;

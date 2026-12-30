@@ -40,7 +40,16 @@ export class ModalDialogElement extends HTMLElement {
 
   open(html, { onMount } = {}) {
     this.onConfirmCallback = null;
-    this.sheet.innerHTML = html;
+    // Recria o elemento .modal-sheet a cada abertura para evitar vazamento de listeners anexados ao sheet
+    const freshSheet = document.createElement('div');
+    freshSheet.className = 'modal-sheet';
+    freshSheet.innerHTML = html;
+    if (this.sheet && this.sheet.parentNode === this.backdrop) {
+      this.backdrop.replaceChild(freshSheet, this.sheet);
+    } else {
+      this.backdrop.appendChild(freshSheet);
+    }
+    this.sheet = freshSheet;
     this.backdrop.classList.add('open');
     this.backdrop.setAttribute('aria-hidden', 'false');
     document.addEventListener('keydown', this.handleKeyDown);

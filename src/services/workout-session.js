@@ -7,8 +7,11 @@ import {
   computeSessionStats,
   convertWeight,
   evaluateSetPR,
+  generateWarmupSets,
   getDefaultTargetNumber,
-  getLastExerciseHistory
+  getLastExerciseHistory,
+  isWarmupSet,
+  normalizeSetType
 } from '../utils/workout-math.js';
 import { restTimer } from './rest-timer.js';
 
@@ -44,67 +47,74 @@ export function toggleExerciseStopwatch(exIdx, setIdx) {
   return true;
 }
 
+export function createSessionExerciseFromTemplate(ex, { sessions = store.state.sessions, settings = store.state.settings, unit = settings.unit } = {}) {
+  const last = getLastExerciseHistory(sessions, ex.name);
+  const targetSets = Math.max(1, Number(ex.sets) || (ex.type === 'timed' ? 1 : 3));
+  const defaultReps = getDefaultTargetNumber(ex.reps, 10);
+  const defaultDur = getDefaultTargetNumber(ex.reps, ex.durationUnit === 'min' ? 25 : 45);
+
+  const sets = [];
+  for (let i = 0; i < targetSets; i++) {
+    const prevSet = last && last.completedSets[i]
+      ? last.completedSets[i]
+      : (last && last.completedSets[last.completedSets.length - 1]) || null;
+
+    if (ex.type === 'timed') {
+      sets.push({
+        id: uid('set'),
+        setType: 'normal',
+        weight: 0,
+        reps: 0,
+        duration: prevSet ? Number(prevSet.duration) || defaultDur : defaultDur,
+        rir: null,
+        completed: false,
+        prWeight: false,
+        prReps: false,
+        prDuration: false
+      });
+    } else {
+      const prevWeight = prevSet ? convertWeight(prevSet.weight, last.unit, unit) : 0;
+      const prevReps = prevSet ? Number(prevSet.reps) || defaultReps : defaultReps;
+      sets.push({
+        id: uid('set'),
+        setType: 'normal',
+        weight: prevWeight,
+        reps: prevReps,
+        duration: 0,
+        rir: null,
+        completed: false,
+        prWeight: false,
+        prReps: false,
+        prDuration: false
+      });
+    }
+  }
+
+  const sessionEx = {
+    exerciseId: ex.id || uid('ex'),
+    name: ex.name,
+    type: ex.type === 'timed' ? 'timed' : 'strength',
+    durationUnit: ex.durationUnit === 'min' ? 'min' : 's',
+    repsTarget: ex.reps || (ex.type === 'timed' ? (ex.durationUnit === 'min' ? '20-30 min' : '30-60 s') : '8-12'),
+    rest: Number(ex.rest ?? ex.defaultRest) || settings.defaultRest || 90,
+    notes: ex.notes || '',
+    sets
+  };
+  if (ex.catalogId) sessionEx.catalogId = ex.catalogId;
+  if (ex.primaryMuscle) sessionEx.primaryMuscle = ex.primaryMuscle;
+  if (Array.isArray(ex.secondaryMuscles) && ex.secondaryMuscles.length) {
+    sessionEx.secondaryMuscles = ex.secondaryMuscles;
+  }
+  if (ex.equipment) sessionEx.equipment = ex.equipment;
+  return sessionEx;
+}
+
 export function buildActiveSessionFromWorkout(workout) {
   const { sessions, settings } = store.state;
   const unit = settings.unit;
-
-  const exercises = (workout.exercises || []).map((ex) => {
-    const last = getLastExerciseHistory(sessions, ex.name);
-    const targetSets = Math.max(1, Number(ex.sets) || 1);
-    const defaultReps = getDefaultTargetNumber(ex.reps, 10);
-    const defaultDur = getDefaultTargetNumber(ex.reps, ex.durationUnit === 'min' ? 25 : 45);
-
-    const sets = [];
-    for (let i = 0; i < targetSets; i++) {
-      const prevSet = last && last.completedSets[i]
-        ? last.completedSets[i]
-        : (last && last.completedSets[last.completedSets.length - 1]) || null;
-
-      if (ex.type === 'timed') {
-        sets.push({
-          id: uid('set'),
-          weight: 0,
-          reps: 0,
-          duration: prevSet ? Number(prevSet.duration) || defaultDur : defaultDur,
-          completed: false,
-          prWeight: false,
-          prReps: false,
-          prDuration: false
-        });
-      } else {
-        const prevWeight = prevSet ? convertWeight(prevSet.weight, last.unit, unit) : 0;
-        const prevReps = prevSet ? Number(prevSet.reps) || defaultReps : defaultReps;
-        sets.push({
-          id: uid('set'),
-          weight: prevWeight,
-          reps: prevReps,
-          duration: 0,
-          completed: false,
-          prWeight: false,
-          prReps: false,
-          prDuration: false
-        });
-      }
-    }
-
-    const sessionEx = {
-      exerciseId: ex.id,
-      name: ex.name,
-      type: ex.type === 'timed' ? 'timed' : 'strength',
-      durationUnit: ex.durationUnit === 'min' ? 'min' : 's',
-      repsTarget: ex.reps || '',
-      rest: Number(ex.rest) || settings.defaultRest || 90,
-      notes: ex.notes || '',
-      sets
-    };
-    if (ex.catalogId) sessionEx.catalogId = ex.catalogId;
-    if (ex.primaryMuscle) sessionEx.primaryMuscle = ex.primaryMuscle;
-    if (Array.isArray(ex.secondaryMuscles) && ex.secondaryMuscles.length) {
-      sessionEx.secondaryMuscles = ex.secondaryMuscles;
-    }
-    if (ex.equipment) sessionEx.equipment = ex.equipment;
-    return sessionEx;
-  });
+  const exercises = (workout.exercises || []).map((ex) =>
+    createSessionExerciseFromTemplate(ex, { sessions, settings, unit })
+  );
 
   return {
     id: uid('sess'),
@@ -116,6 +126,158 @@ export function buildActiveSessionFromWorkout(workout) {
     expandedIndex: 0,
     exercises
   };
+}
+
+export function startEmptySession(name = 'Treino livre') {
+  const { settings } = store.state;
+  store.state.activeSession = {
+    id: uid('sess'),
+    workoutId: null,
+    workoutName: (name || 'Treino livre').trim() || 'Treino livre',
+    startedAt: new Date().toISOString(),
+    unit: settings.unit,
+    notes: '',
+    expandedIndex: -1,
+    exercises: []
+  };
+  clearStopwatches();
+  store.ui.tab = TABS.WORKOUT;
+  store.persist({ render: true, reason: 'session-start' });
+  return store.state.activeSession;
+}
+
+export function addExerciseToActiveSession(item) {
+  const sess = store.state.activeSession;
+  if (!sess || !item?.name) return null;
+  const sessionEx = createSessionExerciseFromTemplate(item, {
+    sessions: store.state.sessions,
+    settings: store.state.settings,
+    unit: sess.unit
+  });
+  sess.exercises.push(sessionEx);
+  sess.expandedIndex = sess.exercises.length - 1;
+  store.registerExerciseInLibrary(sessionEx);
+  store.persist({ render: true });
+  return sessionEx;
+}
+
+export function replaceExerciseInActiveSession(exIdx, item) {
+  const sess = store.state.activeSession;
+  const existing = sess?.exercises?.[exIdx];
+  if (!sess || !existing || !item?.name) return null;
+
+  const workingCount = Math.max(1, existing.sets.filter((s) => !isWarmupSet(s)).length);
+  const sameType = (item.type === 'timed') === (existing.type === 'timed');
+  const replacement = createSessionExerciseFromTemplate({
+    ...item,
+    sets: workingCount,
+    reps: item.reps || (sameType ? existing.repsTarget : ''),
+    rest: item.rest ?? item.defaultRest ?? existing.rest
+  }, {
+    sessions: store.state.sessions,
+    settings: store.state.settings,
+    unit: sess.unit
+  });
+
+  sess.exercises[exIdx] = replacement;
+  sess.expandedIndex = exIdx;
+  store.registerExerciseInLibrary(replacement);
+  store.persist({ render: true });
+  return replacement;
+}
+
+export function removeExerciseFromActiveSession(exIdx) {
+  const sess = store.state.activeSession;
+  if (!sess || !sess.exercises?.[exIdx]) return false;
+  sess.exercises.splice(exIdx, 1);
+  if (sess.expandedIndex >= sess.exercises.length) {
+    sess.expandedIndex = sess.exercises.length - 1;
+  } else if (sess.expandedIndex === exIdx) {
+    sess.expandedIndex = Math.min(exIdx, sess.exercises.length - 1);
+  }
+  store.persist({ render: true });
+  return true;
+}
+
+export function moveExerciseInActiveSession(exIdx, delta) {
+  const sess = store.state.activeSession;
+  if (!sess) return false;
+  const targetIdx = exIdx + delta;
+  if (targetIdx < 0 || targetIdx >= sess.exercises.length) return false;
+  const [moved] = sess.exercises.splice(exIdx, 1);
+  sess.exercises.splice(targetIdx, 0, moved);
+  if (sess.expandedIndex === exIdx) sess.expandedIndex = targetIdx;
+  else if (sess.expandedIndex === targetIdx) sess.expandedIndex = exIdx;
+  store.persist({ render: true });
+  return true;
+}
+
+export function applyWeightToExerciseSets(exIdx, weight, { applyAll = false } = {}) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  if (!ex || ex.type === 'timed') return 0;
+  const cleanWeight = Math.max(0, roundClean(Number(weight) || 0));
+  let updated = 0;
+
+  for (const st of ex.sets) {
+    if (st.completed || isWarmupSet(st)) continue;
+    st.weight = cleanWeight;
+    const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id, store.state.settings.oneRepMaxFormula || 'epley');
+    Object.assign(st, pr);
+    updated += 1;
+    if (!applyAll) break;
+  }
+
+  if (updated > 0) store.persist({ render: true });
+  return updated;
+}
+
+export function hasActiveSessionStructureChanged() {
+  const sess = store.state.activeSession;
+  if (!sess?.workoutId) return false;
+  const workout = store.getWorkouts().find((w) => w.id === sess.workoutId);
+  if (!workout) return false;
+  const tpl = workout.exercises || [];
+  const cur = sess.exercises || [];
+  if (tpl.length !== cur.length) return true;
+  return tpl.some((ex, idx) => {
+    const curEx = cur[idx];
+    if (!curEx) return true;
+    const curWorkingSets = Math.max(1, curEx.sets.filter((s) => !isWarmupSet(s)).length);
+    return (ex.name || '').trim().toLowerCase() !== (curEx.name || '').trim().toLowerCase()
+      || Number(ex.sets || 1) !== curWorkingSets;
+  });
+}
+
+export function syncActiveSessionToPlan() {
+  const sess = store.state.activeSession;
+  if (!sess?.workoutId) return false;
+  const plan = store.getActivePlan();
+  const workout = plan?.workouts?.find((w) => w.id === sess.workoutId);
+  if (!workout) return false;
+
+  workout.exercises = (sess.exercises || []).map((ex) => {
+    const workingCount = Math.max(1, (ex.sets || []).filter((s) => !isWarmupSet(s)).length);
+    const entry = {
+      id: ex.exerciseId || uid('ex'),
+      name: ex.name,
+      type: ex.type === 'timed' ? 'timed' : 'strength',
+      sets: workingCount,
+      reps: ex.repsTarget || '8-12',
+      durationUnit: ex.durationUnit === 'min' ? 'min' : 's',
+      rest: Number(ex.rest) || store.state.settings.defaultRest || 90,
+      notes: ex.notes || ''
+    };
+    if (ex.catalogId) entry.catalogId = ex.catalogId;
+    if (ex.primaryMuscle) entry.primaryMuscle = ex.primaryMuscle;
+    if (Array.isArray(ex.secondaryMuscles) && ex.secondaryMuscles.length) {
+      entry.secondaryMuscles = ex.secondaryMuscles;
+    }
+    if (ex.equipment) entry.equipment = ex.equipment;
+    return entry;
+  });
+  plan.updatedAt = new Date().toISOString();
+  return true;
 }
 
 export function startSessionNow(workout) {
@@ -132,7 +294,7 @@ export function updateSetField(exIdx, setIdx, field, rawValue) {
   if (!ex || !st) return null;
 
   st[field] = Math.max(0, roundClean(Number(rawValue) || 0));
-  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id);
+  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id, store.state.settings.oneRepMaxFormula || 'epley');
   Object.assign(st, pr);
   store.persist({ render: false });
   return { ex, set: st, session: sess };
@@ -159,29 +321,168 @@ export function toggleSetCompleted(exIdx, setIdx) {
     exerciseStopwatches.get(swKey).running = false;
   }
 
-  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id);
+  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id, store.state.settings.oneRepMaxFormula || 'epley');
   Object.assign(st, pr);
 
+  let restSkipped = null;
   if (st.completed && ex.rest > 0) {
-    restTimer.start(ex.rest, `Descanso · ${ex.name}`);
+    const type = normalizeSetType(st.setType);
+    if (type === 'dropset') {
+      restSkipped = 'dropset';
+    } else if (type === 'warmup') {
+      const warmupRest = Math.min(ex.rest, 45);
+      if (warmupRest > 0) restTimer.start(warmupRest, `Aquecimento · ${ex.name}`);
+    } else {
+      restTimer.start(ex.rest, `Descanso · ${ex.name}`);
+    }
   }
 
   store.persist({ render: true });
   return {
     completed: st.completed,
-    gotPR: Boolean(st.prWeight || st.prReps || st.prDuration)
+    gotPR: Boolean(st.prWeight || st.prReps || st.prDuration || st.pr1RM),
+    restSkipped
   };
+}
+
+export function setExerciseSetType(exIdx, setIdx, nextType) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  const st = ex?.sets?.[setIdx];
+  if (!ex || !st) return null;
+
+  st.setType = normalizeSetType(nextType);
+  if (st.setType === 'warmup') st.rir = null;
+  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id, store.state.settings.oneRepMaxFormula || 'epley');
+  Object.assign(st, pr);
+  store.persist({ render: true });
+  return st.setType;
+}
+
+export function setExerciseSetRir(exIdx, setIdx, rirValue) {
+  const sess = store.state.activeSession;
+  const st = sess?.exercises?.[exIdx]?.sets?.[setIdx];
+  if (!st) return false;
+  st.rir = (rirValue === null || rirValue === undefined || rirValue === '')
+    ? null
+    : Math.max(0, Math.min(5, roundClean(Number(rirValue))));
+  store.persist({ render: true });
+  return true;
+}
+
+export function applyProgressionSuggestion(exIdx, { weight, reps } = {}) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  if (!ex || ex.type === 'timed') return 0;
+
+  let updated = 0;
+  for (const st of ex.sets) {
+    if (st.completed || isWarmupSet(st)) continue;
+    if (weight !== undefined && weight !== null) {
+      st.weight = Math.max(0, roundClean(Number(weight) || 0));
+    }
+    if (reps !== undefined && reps !== null && Number(reps) > 0) {
+      st.reps = Math.max(1, Math.floor(Number(reps)));
+    }
+    const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id, store.state.settings.oneRepMaxFormula || 'epley');
+    Object.assign(st, pr);
+    updated += 1;
+  }
+
+  if (updated > 0) store.persist({ render: true });
+  return updated;
+}
+
+export function insertWarmupSetsForExercise(exIdx) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  if (!ex || ex.type === 'timed') return { added: 0, reason: 'invalid' };
+
+  const firstWorking = ex.sets.find((s) => !isWarmupSet(s) && (Number(s.weight) || 0) > 0);
+  if (!firstWorking) return { added: 0, reason: 'no-weight' };
+
+  const step = store.state.settings.weightStep || 2.5;
+  const generated = generateWarmupSets(firstWorking.weight, { weightStep: step, unit: sess.unit });
+  if (!generated.length) return { added: 0, reason: 'too-light' };
+
+  const newSets = generated.map((item) => ({
+    id: uid('set'),
+    setType: 'warmup',
+    weight: item.weight,
+    reps: item.reps,
+    duration: 0,
+    completed: false,
+    prWeight: false,
+    prReps: false,
+    prDuration: false
+  }));
+
+  // Remove aquecimentos pendentes anteriores para evitar duplicação ao clicar novamente
+  const remaining = ex.sets.filter((s) => !(isWarmupSet(s) && !s.completed));
+  ex.sets = [...newSets, ...remaining];
+  store.persist({ render: true });
+  return { added: newSets.length, workingWeight: firstWorking.weight };
+}
+
+export function copySetValuesToPending(exIdx, setIdx) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  const src = ex?.sets?.[setIdx];
+  if (!ex || !src) return 0;
+
+  let updated = 0;
+  for (let i = setIdx + 1; i < ex.sets.length; i++) {
+    const target = ex.sets[i];
+    if (target.completed || isWarmupSet(target)) continue;
+    if (ex.type === 'timed') {
+      target.duration = src.duration;
+    } else {
+      target.weight = src.weight;
+      target.reps = src.reps;
+    }
+    updated += 1;
+  }
+  if (updated > 0) store.persist({ render: true });
+  return updated;
+}
+
+export function updateExerciseRest(exIdx, seconds, { saveToPlan = false } = {}) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  if (!ex) return false;
+
+  const clean = Math.max(0, Math.floor(Number(seconds) || 0));
+  ex.rest = clean;
+
+  if (saveToPlan && sess.workoutId) {
+    const plan = store.getActivePlan();
+    const workout = plan?.workouts?.find((w) => w.id === sess.workoutId);
+    const tplEx = workout?.exercises?.find((e) =>
+      (ex.exerciseId && e.id === ex.exerciseId)
+      || (e.name || '').trim().toLowerCase() === (ex.name || '').trim().toLowerCase()
+    );
+    if (tplEx) {
+      tplEx.rest = clean;
+      plan.updatedAt = new Date().toISOString();
+    }
+  }
+
+  store.persist({ render: true });
+  return true;
 }
 
 export function addSetToExercise(exIdx) {
   const ex = store.state.activeSession?.exercises?.[exIdx];
   if (!ex) return false;
-  const last = ex.sets[ex.sets.length - 1];
+  const workingSets = ex.sets.filter((s) => !isWarmupSet(s));
+  const last = workingSets[workingSets.length - 1] || ex.sets[ex.sets.length - 1];
   ex.sets.push({
     id: uid('set'),
+    setType: 'normal',
     weight: last ? last.weight : 0,
     reps: last ? last.reps : 10,
     duration: last ? last.duration : (ex.durationUnit === 'min' ? 20 : 45),
+    rir: null,
     completed: false,
     prWeight: false,
     prReps: false,
@@ -206,9 +507,13 @@ export function updateExerciseNote(exIdx, text) {
   store.persist({ render: false });
 }
 
-export function commitFinishedSession() {
+export function commitFinishedSession({ syncPlan = false } = {}) {
   const sess = store.state.activeSession;
   if (!sess) return null;
+
+  if (syncPlan) {
+    syncActiveSessionToPlan();
+  }
 
   const finishedAt = new Date().toISOString();
   const durationSeconds = Math.max(

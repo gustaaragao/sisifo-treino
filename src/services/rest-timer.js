@@ -1,12 +1,23 @@
+import { REST_TIMER_STORAGE_KEY } from '../core/constants.js';
 import { store } from '../core/store.js';
-import { playRestBeep, triggerVibration } from '../utils/feedback.js';
+import {
+  cancelNativeRestAlert,
+  hasNativeRestAlert,
+  playRestBeep,
+  scheduleNativeRestAlert,
+  triggerVibration
+} from '../utils/feedback.js';
+
+const MAX_EXPIRED_RESTORE_MS = 10 * 60 * 1000;
 
 /**
  * Serviço dedicado ao cronômetro de descanso.
- * Usa timestamps (`Date.now()`) para não perder precisão quando a tela bloqueia.
+ * Usa timestamps (`Date.now()`) e persiste estado mínimo em localStorage para
+ * sobreviver ao bloqueio de tela ou recarregamento da aba mobile.
  */
-class RestTimerService {
-  constructor() {
+export class RestTimerService {
+  constructor({ storageKey = REST_TIMER_STORAGE_KEY } = {}) {
+    this.storageKey = storageKey;
     this.snapshot = {
       active: false,
       paused: false,
@@ -18,6 +29,80 @@ class RestTimerService {
     };
     this.listeners = new Set();
     this.intervalId = null;
+    this.restoreFromStorage();
+  }
+
+  saveToStorage() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      if (!this.snapshot.active) {
+        localStorage.removeItem(this.storageKey);
+        return;
+      }
+      localStorage.setItem(this.storageKey, JSON.stringify(this.snapshot));
+    } catch {}
+  }
+
+  restoreFromStorage(now = Date.now()) {
+    try {
+      if (typeof localStorage === 'undefined') return false;
+      const raw = localStorage.getItem(this.storageKey);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.active) {
+        localStorage.removeItem(this.storageKey);
+        return false;
+      }
+
+      if (parsed.paused) {
+        const rem = Math.max(0, Math.floor(Number(parsed.remainingSeconds) || 0));
+        this.snapshot = {
+          active: true,
+          paused: true,
+          totalSeconds: Math.max(rem, Math.floor(Number(parsed.totalSeconds) || rem)),
+          remainingSeconds: rem,
+          endTime: 0,
+          finished: rem <= 0,
+          label: String(parsed.label || 'Descanso')
+        };
+        return true;
+      }
+
+      const endTime = Number(parsed.endTime) || 0;
+      const diffMs = endTime - now;
+      if (diffMs > 0) {
+        const rem = Math.ceil(diffMs / 1000);
+        this.snapshot = {
+          active: true,
+          paused: false,
+          totalSeconds: Math.max(rem, Math.floor(Number(parsed.totalSeconds) || rem)),
+          remainingSeconds: rem,
+          endTime,
+          finished: false,
+          label: String(parsed.label || 'Descanso')
+        };
+        this.ensureTicker();
+        return true;
+      }
+
+      if (Math.abs(diffMs) <= MAX_EXPIRED_RESTORE_MS) {
+        this.snapshot = {
+          active: true,
+          paused: false,
+          totalSeconds: Math.max(1, Math.floor(Number(parsed.totalSeconds) || 60)),
+          remainingSeconds: 0,
+          endTime,
+          finished: true,
+          label: String(parsed.label || 'Descanso')
+        };
+        return true;
+      }
+
+      localStorage.removeItem(this.storageKey);
+      return false;
+    } catch {
+      return false;
+    }
   }
 
   subscribe(listener) {
@@ -38,9 +123,27 @@ class RestTimerService {
   }
 
   stopTickerIfIdle() {
-    if (!this.snapshot.active && this.intervalId) {
+    if ((!this.snapshot.active || this.snapshot.paused || this.snapshot.finished) && this.intervalId) {
       clearInterval(this.intervalId);
       this.intervalId = null;
+    }
+  }
+
+  syncNativeAlert() {
+    if (!this.snapshot.active || this.snapshot.paused || this.snapshot.finished) {
+      cancelNativeRestAlert();
+      return;
+    }
+    const delayMs = this.snapshot.endTime - Date.now();
+    if (delayMs >= 1000) {
+      const { soundEnabled, vibrationEnabled } = store.state.settings;
+      scheduleNativeRestAlert(delayMs, {
+        label: this.snapshot.label,
+        soundEnabled,
+        vibrationEnabled
+      });
+    } else {
+      cancelNativeRestAlert();
     }
   }
 
@@ -56,12 +159,16 @@ class RestTimerService {
       finished: false,
       label
     };
+    this.saveToStorage();
+    this.syncNativeAlert();
     this.ensureTicker();
     this.emit();
   }
 
   stop() {
     this.snapshot = { ...this.snapshot, active: false, finished: false };
+    this.saveToStorage();
+    cancelNativeRestAlert();
     this.stopTickerIfIdle();
     this.emit();
   }
@@ -90,6 +197,8 @@ class RestTimerService {
         totalSeconds: Math.max(this.snapshot.totalSeconds, rem)
       };
     }
+    this.saveToStorage();
+    this.syncNativeAlert();
     this.emit();
   }
 
@@ -101,6 +210,7 @@ class RestTimerService {
         paused: false,
         endTime: Date.now() + this.snapshot.remainingSeconds * 1000
       };
+      this.ensureTicker();
     } else {
       const rem = Math.max(0, Math.ceil((this.snapshot.endTime - Date.now()) / 1000));
       this.snapshot = {
@@ -109,18 +219,29 @@ class RestTimerService {
         remainingSeconds: rem
       };
     }
+    this.saveToStorage();
+    this.syncNativeAlert();
+    this.stopTickerIfIdle();
     this.emit();
   }
 
   tick() {
     if (!this.snapshot.active || this.snapshot.paused || this.snapshot.finished) return;
-    const rem = Math.ceil((this.snapshot.endTime - Date.now()) / 1000);
+    const now = Date.now();
+    const diffMs = this.snapshot.endTime - now;
+    const rem = Math.ceil(diffMs / 1000);
     if (rem <= 0) {
+      const expiredInBackground = hasNativeRestAlert() && Math.abs(diffMs) > 2000;
       this.snapshot = { ...this.snapshot, remainingSeconds: 0, finished: true };
+      this.saveToStorage();
+      cancelNativeRestAlert();
+      this.stopTickerIfIdle();
       this.emit();
-      const { soundEnabled, vibrationEnabled } = store.state.settings;
-      if (soundEnabled) playRestBeep();
-      if (vibrationEnabled) triggerVibration();
+      if (!expiredInBackground) {
+        const { soundEnabled, vibrationEnabled } = store.state.settings;
+        if (soundEnabled) playRestBeep();
+        if (vibrationEnabled) triggerVibration();
+      }
     } else if (rem !== this.snapshot.remainingSeconds) {
       this.snapshot = { ...this.snapshot, remainingSeconds: rem };
       this.emit();

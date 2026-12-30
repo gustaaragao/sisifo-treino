@@ -123,6 +123,9 @@ export function buildLibraryFromWorkouts(workouts, existing = []) {
         entry.secondaryMuscles = item.secondaryMuscles;
       }
       if (item.equipment) entry.equipment = item.equipment;
+      if (typeof item.pinnedNote === 'string' && item.pinnedNote.trim()) {
+        entry.pinnedNote = item.pinnedNote.trim();
+      }
       map.set(item.name.trim().toLowerCase(), entry);
     }
   }
@@ -170,11 +173,15 @@ export function createDefaultState() {
     plans: [defaultPlan],
     exerciseLibrary: buildLibraryFromWorkouts(defaultPlan.workouts),
     sessions: [],
+    bodyMetrics: [],
     activeSession: null,
     settings: {
       unit: 'kg',
       weightStep: 2.5,
       defaultRest: 90,
+      effortScale: 'rir',
+      oneRepMaxFormula: 'epley',
+      keepScreenOn: true,
       soundEnabled: true,
       vibrationEnabled: true,
       lastBackupAt: null
