@@ -1,10 +1,13 @@
 import { DAY_NAMES_FULL, DAY_NAMES_SHORT } from '../core/constants.js';
 import { store } from '../core/store.js';
 import { getModal } from '../components/modal-dialog.js';
+import { openExerciseDetailModal } from '../components/modals/exercise-detail-modal.js';
 import { openExerciseFormModal } from '../components/modals/exercise-form-modal.js';
+import { openExercisePickerModal } from '../components/modals/exercise-picker-modal.js';
 import { openPlanFormModal } from '../components/modals/plan-form-modal.js';
 import { openWorkoutFormModal } from '../components/modals/workout-form-modal.js';
 import { showToast } from '../components/toast-stack.js';
+import { formatExerciseMetaLine, resolveExerciseMetadata } from '../utils/catalog-query.js';
 import { esc } from '../utils/format.js';
 import { uid } from '../utils/id.js';
 
@@ -63,29 +66,34 @@ function mountWorkoutExercisesSubView(container, workout) {
     : 'Nenhum dia associado';
 
   const exListHtml = (workout.exercises || []).length > 0
-    ? workout.exercises.map((ex, idx) => `
+    ? workout.exercises.map((ex, idx) => {
+        const metaLine = formatExerciseMetaLine(resolveExerciseMetadata(ex, store.state.exerciseLibrary));
+        return `
         <div class="exercise-edit-item" data-drag-idx="${idx}">
           <div class="drag-handle" data-drag-handle="${idx}" aria-label="Arrastar para reordenar" title="Segure e arraste">⠿</div>
           <div style="min-width:0;flex:1;">
             <div style="font-weight:700;font-size:0.96rem;">${esc(ex.name)}</div>
+            ${metaLine ? `<div class="text-xs" style="color:var(--primary);margin-bottom:2px;">${esc(metaLine)}</div>` : ''}
             <div class="text-xs text-muted">
               ${ex.sets}× ${esc(ex.reps)} · ${ex.type === 'timed' ? `Tempo (${esc(ex.durationUnit)})` : 'Carga e reps'} · Descanso ${ex.rest}s
             </div>
             ${ex.notes ? `<div class="text-xs" style="color:var(--accent);margin-top:2px;">${esc(ex.notes)}</div>` : ''}
           </div>
-          <div style="display:flex;gap:4px;align-items:center;">
+          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+            <button type="button" class="btn-icon" data-plans-action="info-ex" data-exid="${esc(ex.id)}" aria-label="Como fazer ${esc(ex.name)}" title="Guia e mapa muscular">ⓘ</button>
             <button type="button" class="btn-icon" data-plans-action="move-ex" data-idx="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Subir exercício">↑</button>
             <button type="button" class="btn-icon" data-plans-action="move-ex" data-idx="${idx}" data-dir="1" ${idx === workout.exercises.length - 1 ? 'disabled' : ''} aria-label="Descer exercício">↓</button>
             <button type="button" class="btn-icon" data-plans-action="edit-ex" data-exid="${esc(ex.id)}" aria-label="Editar exercício">✎</button>
             <button type="button" class="btn-icon" style="color:#fca5a5;" data-plans-action="delete-ex" data-exid="${esc(ex.id)}" aria-label="Excluir exercício">✕</button>
           </div>
         </div>
-      `).join('')
+      `;
+      }).join('')
     : `
       <div class="empty-state">
         <span class="empty-state-icon">📋</span>
         <h3>Treino sem exercícios</h3>
-        <p>Adicione exercícios de força ou cardio/tempo abaixo.</p>
+        <p>Adicione exercícios da biblioteca ou crie um personalizado abaixo.</p>
       </div>
     `;
 
@@ -107,9 +115,14 @@ function mountWorkoutExercisesSubView(container, workout) {
         <span class="text-xs text-muted">Arraste ⠿ ou use ↑ ↓</span>
       </div>
       <div id="exercise-sortable-list">${exListHtml}</div>
-      <button type="button" class="btn btn-primary btn-block mt-3" data-plans-action="add-ex">
-        + Adicionar exercício
-      </button>
+      <div class="btn-row mt-3">
+        <button type="button" class="btn btn-primary" data-plans-action="pick-ex">
+          📚 Da biblioteca
+        </button>
+        <button type="button" class="btn btn-secondary" data-plans-action="add-ex">
+          + Personalizado
+        </button>
+      </div>
     </section>
   `;
 
@@ -124,8 +137,26 @@ function mountWorkoutExercisesSubView(container, workout) {
       store.setUI({ editingWorkoutId: null });
     } else if (act === 'edit-workout') {
       openWorkoutFormModal(workout.id);
+    } else if (act === 'pick-ex') {
+      openExercisePickerModal({
+        title: `Adicionar em ${workout.name}`,
+        onSelect: (chosen) => {
+          openExerciseFormModal(workout.id, null, {
+            ...chosen,
+            sets: chosen.type === 'timed' ? 1 : 3,
+            reps: chosen.type === 'timed' ? (chosen.durationUnit === 'min' ? '20-30 min' : '30-60 s') : '8-12',
+            rest: chosen.defaultRest
+          });
+        },
+        onCreateCustom: (customName) => {
+          openExerciseFormModal(workout.id, null, customName ? { name: customName } : null);
+        }
+      });
     } else if (act === 'add-ex') {
       openExerciseFormModal(workout.id);
+    } else if (act === 'info-ex') {
+      const ex = workout.exercises.find((item) => item.id === btn.dataset.exid);
+      if (ex) openExerciseDetailModal(ex);
     } else if (act === 'edit-ex') {
       openExerciseFormModal(workout.id, btn.dataset.exid);
     } else if (act === 'move-ex') {
@@ -175,7 +206,10 @@ export function mountPlansView(container) {
         <h1 class="page-title">Fichas e Treinos</h1>
         <p class="page-subtitle">Salve fichas completas e organize sua semana</p>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" data-plans-action="new-workout">+ Treino</button>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button type="button" class="btn btn-secondary btn-sm" data-plans-action="open-catalog">📚 Catálogo</button>
+        <button type="button" class="btn btn-primary btn-sm" data-plans-action="new-workout">+ Treino</button>
+      </div>
     </header>
 
     <section class="card" aria-label="Fichas salvas">
@@ -253,6 +287,19 @@ export function mountPlansView(container) {
 
     if (act === 'new-workout') {
       openWorkoutFormModal();
+    } else if (act === 'open-catalog') {
+      openExercisePickerModal({
+        title: 'Catálogo de exercícios',
+        onSelect: (chosen) => {
+          openExerciseDetailModal(chosen, {
+            initialTab: 'howto',
+            onBack: () => openExercisePickerModal({
+              title: 'Catálogo de exercícios',
+              onSelect: (item) => openExerciseDetailModal(item)
+            })
+          });
+        }
+      });
     } else if (act === 'edit-workout') {
       openWorkoutFormModal(btn.dataset.id);
     } else if (act === 'open-exercises') {

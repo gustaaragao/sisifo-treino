@@ -20,6 +20,15 @@ export function durationToSeconds(val, unit) {
   return unit === 'min' ? num * 60 : num;
 }
 
+export function estimateOneRepMax(weight, reps) {
+  const w = Number(weight) || 0;
+  const r = Number(reps) || 0;
+  if (w <= 0 || r <= 0) return 0;
+  if (r === 1) return roundClean(w);
+  // Fórmula de Epley (padrão Hevy/força para 2-15 reps)
+  return roundClean(w * (1 + r / 30));
+}
+
 export function getDefaultTargetNumber(repsStr, fallback = 10) {
   const match = String(repsStr || '').match(/\d+/);
   return match ? Number(match[0]) : fallback;

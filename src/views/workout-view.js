@@ -2,6 +2,7 @@ import { DAY_NAMES_SHORT } from '../core/constants.js';
 import { store } from '../core/store.js';
 import { renderExerciseCard, renderPRBadges } from '../components/exercise-card.js';
 import { getModal } from '../components/modal-dialog.js';
+import { openExerciseDetailModal } from '../components/modals/exercise-detail-modal.js';
 import { showToast } from '../components/toast-stack.js';
 import { restTimer } from '../services/rest-timer.js';
 import {
@@ -180,7 +181,8 @@ export function mountWorkoutView(container) {
     ${sess.exercises.map((ex, idx) => renderExerciseCard(ex, idx, {
       sessions: store.state.sessions,
       session: sess,
-      step
+      step,
+      exerciseLibrary: store.state.exerciseLibrary
     })).join('')}
 
     <div class="card mt-3">
@@ -235,6 +237,9 @@ export function mountWorkoutView(container) {
       }
     } else if (action === 'manual-rest') {
       restTimer.start(Number(btn.dataset.sec), `Descanso · ${btn.dataset.label || ''}`);
+    } else if (action === 'exercise-info') {
+      const ex = sess.exercises?.[Number(btn.dataset.ex)];
+      if (ex) openExerciseDetailModal(ex, { initialTab: 'howto' });
     }
   };
 

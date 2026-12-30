@@ -1,9 +1,11 @@
 import { TABS } from '../core/constants.js';
 import { store } from '../core/store.js';
 import { getModal } from '../components/modal-dialog.js';
+import { openExerciseDetailModal } from '../components/modals/exercise-detail-modal.js';
 import { openSessionDetailsModal } from '../components/modals/session-details-modal.js';
 import { openSessionEditModal } from '../components/modals/session-edit-modal.js';
 import { showToast } from '../components/toast-stack.js';
+import { getMuscleLabel, resolveExerciseMetadata } from '../utils/catalog-query.js';
 import {
   esc,
   formatDateFull,
@@ -184,17 +186,33 @@ function renderProgressSubView(container) {
   const bestMax = points.length ? Math.max(...points.map((p) => p.maxMetric)) : 0;
   const bestTotal = points.length ? Math.max(...points.map((p) => p.totalMetric)) : 0;
 
+  const grouped = new Map();
+  for (const item of available) {
+    const resolved = resolveExerciseMetadata(item, store.state.exerciseLibrary);
+    const groupLabel = getMuscleLabel(resolved.primaryMuscle) || 'Outros';
+    if (!grouped.has(groupLabel)) grouped.set(groupLabel, []);
+    grouped.get(groupLabel).push(item);
+  }
+  const sortedGroups = Array.from(grouped.entries()).sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
+
   return {
     html: `
       <section class="card">
-        <div class="field" style="margin-bottom:0;">
+        <div class="field" style="margin-bottom:10px;">
           <label for="progress-ex-select">Selecionar exercício</label>
           <select id="progress-ex-select" class="select">
-            ${available.map((e) => `
-              <option value="${esc(e.name)}" ${e.name === selectedMeta.name ? 'selected' : ''}>${esc(e.name)}</option>
+            ${sortedGroups.map(([groupLabel, items]) => `
+              <optgroup label="${esc(groupLabel)}">
+                ${items.map((e) => `
+                  <option value="${esc(e.name)}" ${e.name === selectedMeta.name ? 'selected' : ''}>${esc(e.name)}</option>
+                `).join('')}
+              </optgroup>
             `).join('')}
           </select>
         </div>
+        <button type="button" class="btn btn-secondary btn-sm btn-block" data-hist-action="exercise-guide" data-name="${esc(selectedMeta.name)}">
+          ⓘ Ver guia visual, mapa muscular e instruções
+        </button>
       </section>
 
       <div class="stat-grid mb-3">
@@ -290,6 +308,8 @@ export function mountHistoryView(container) {
       store.setUI({ weekOffset: Math.min(0, store.ui.weekOffset + Number(btn.dataset.delta)) });
     } else if (act === 'go-home') {
       store.setUI({ tab: TABS.HOME });
+    } else if (act === 'exercise-guide') {
+      if (btn.dataset.name) openExerciseDetailModal(btn.dataset.name, { initialTab: 'howto' });
     } else if (act === 'view') {
       openSessionDetailsModal(btn.dataset.id);
     } else if (act === 'edit') {

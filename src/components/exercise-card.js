@@ -1,4 +1,5 @@
 import { isStopwatchRunning } from '../services/workout-session.js';
+import { formatExerciseMetaLine, resolveExerciseMetadata } from '../utils/catalog-query.js';
 import { esc } from '../utils/format.js';
 import { formatLastTimeSummary, getLastExerciseHistory } from '../utils/workout-math.js';
 
@@ -81,20 +82,22 @@ function renderSetRow(ex, exIdx, st, setIdx, { unit, step }) {
   `;
 }
 
-export function renderExerciseCard(ex, exIdx, { sessions, session, step }) {
+export function renderExerciseCard(ex, exIdx, { sessions, session, step, exerciseLibrary = [] }) {
   const isOpen = session.expandedIndex === exIdx;
   const doneCount = ex.sets.filter((s) => s.completed).length;
   const allDone = ex.sets.length > 0 && doneCount === ex.sets.length;
   const hasPR = ex.sets.some((s) => s.completed && (s.prWeight || s.prReps || s.prDuration));
   const history = getLastExerciseHistory(sessions, ex.name, session.id);
+  const metaLine = formatExerciseMetaLine(resolveExerciseMetadata(ex, exerciseLibrary));
 
   const bodyHtml = isOpen ? `
     <div class="exercise-card-body">
       <div class="last-time-box">${formatLastTimeSummary(history, session.unit)}</div>
       ${ex.sets.map((st, setIdx) => renderSetRow(ex, exIdx, st, setIdx, { unit: session.unit, step })).join('')}
       <div class="btn-row mt-2 mb-3">
-        <button type="button" class="btn btn-secondary btn-sm" data-action="add-set" data-ex="${exIdx}">+ Adicionar série</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-action="manual-rest" data-sec="${ex.rest}" data-label="${esc(ex.name)}">⏱ Descanso (${ex.rest}s)</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="add-set" data-ex="${exIdx}">+ Série</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="manual-rest" data-sec="${ex.rest}" data-label="${esc(ex.name)}">⏱ ${ex.rest}s</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="exercise-info" data-ex="${exIdx}" aria-label="Como fazer ${esc(ex.name)}">ⓘ Guia</button>
       </div>
       <div class="field" style="margin-bottom:0;">
         <label for="ex-note-${exIdx}">Observações deste exercício</label>
@@ -112,7 +115,7 @@ export function renderExerciseCard(ex, exIdx, { sessions, session, step }) {
             ${hasPR ? '<span class="badge badge-gold" style="padding:2px 8px;">🏆 PR</span>' : ''}
           </div>
           <div class="exercise-card-sub">
-            Meta: ${ex.sets.length}×${esc(ex.repsTarget || (ex.type === 'timed' ? ex.durationUnit : 'reps'))} · Descanso ${ex.rest}s
+            ${metaLine ? `${esc(metaLine)} · ` : ''}Meta: ${ex.sets.length}×${esc(ex.repsTarget || (ex.type === 'timed' ? ex.durationUnit : 'reps'))} · ${ex.rest}s
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
