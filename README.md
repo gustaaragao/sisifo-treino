@@ -1,6 +1,6 @@
 # Sísifo Treino
 
-Diário pessoal de treinos de academia.
+Diário pessoal de treinos de academia **exclusivamente mobile (Android APK 100% offline)** — sem hospedagem web nem versão desktop.
 
 ## Funcionalidades principais
 
@@ -12,15 +12,24 @@ Diário pessoal de treinos de academia.
 
 - **Backup e portabilidade:** persistência dupla (`IndexedDB` + `localStorage`), cofre local de auto-snapshots, backup/mesclagem JSON e importação/exportação CSV compatível com Strong e Hevy.
 
-## Comandos (Node >= 20)
+## Arquitetura
+
+- **Shell nativo Android (`android/`):** WebView nativa com `WebViewAssetLoader` servindo os arquivos embutidos em `assets/www/` (sem servidor externo) e ponte `window.SisifoAndroid` para recursos do celular (compartilhar/salvar backups, vibração/haptic, tela ligada, alarmes de descanso e atualização via GitHub Releases).
+- **Interface Vanilla Web pura (`src/`, `styles/`):** HTML5 semântico, CSS Custom Properties e ES Modules nativos (zero frameworks e zero dependências npm), organizados em `views/` (telas com ciclo `mount`/`cleanup`), `components/` (Web Components em Light DOM), `services/` (casos de uso), `core/` (estado Pub/Sub e catálogo) e `utils/` (funções puras).
+- **Persistência local offline:** gravação dupla em `IndexedDB` + espelho síncrono em `localStorage`, com Cofre Local de auto-snapshots (últimos 8 pontos de restauração).
+- **Empacotamento:** `npm run build` gera `dist/` e `npm run android:prepare` copia o bundle para `android/app/src/main/assets/www/`. A cópia em arquivo único `dist/sisifo-treino-offline.html` é gerada apenas como artefato secundário de contingência.
+
+## Comandos de desenvolvimento e CI (Node >= 20)
+
+> Os comandos de servidor local (`npm run dev`) e testes em navegador (`npm run test:e2e`) existem **exclusivamente para desenvolvimento e validação em CI** — o produto final é apenas o APK Android.
 
 ```bash
-npm run dev              # Servidor local em http://localhost:8000
+npm run dev              # Preview local em navegador (apenas desenvolvimento)
 npm run lint:check       # Valida sintaxe JS, JSONs, precache SW e zero URLs externas
 npm test                 # Testes unitários (node:test)
-npm run build            # Gera dist/ e dist/sisifo-treino-offline.html
+npm run build            # Gera dist/ e a cópia secundária dist/sisifo-treino-offline.html
 npm run android:prepare  # Copia dist/ e ícones para android/
-npm run test:e2e         # Testes E2E em Chrome headless (dist/ + HTML offline)
+npm run test:e2e         # Testes E2E em Chrome headless (CI: dist/ + HTML de contingência)
 ```
 
 ## Instalação e atualização no Android

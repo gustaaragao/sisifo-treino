@@ -1,6 +1,6 @@
 # Modelo de Dados e Invariantes — Sísifo Treino
 
-Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/state`) e espelhado em `localStorage` (`sisifo_treino_state_v1`, com leitura legada de `meus_treinos_app_state_v1`).
+Este documento descreve o esquema persistido **localmente no celular Android** (WebView do aplicativo exclusivamente mobile `com.sisifo.treino`) no `IndexedDB` (`SisifoTreinoDB/kv/state`) e espelhado em `localStorage` (`sisifo_treino_state_v1`, com leitura legada de `meus_treinos_app_state_v1`), com portabilidade via backup JSON/CSV.
 
 ## 1. Estrutura Raiz (`AppState`)
 
