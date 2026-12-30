@@ -2,6 +2,13 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v1.1.1 (2026-12-30)
+
+> Alterações desde `v1.1.0`.
+
+### 🐛 Correções
+- **ci:** corrigir build não-interativo do APK Bubblewrap e remover pacote npm (`bcb1db9`)
+
 ## v1.1.0 (2026-12-30)
 
 ### ✨ Novidades
