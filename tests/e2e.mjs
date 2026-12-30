@@ -109,15 +109,23 @@ async function runChromeSession(targetUrl, runAssertions) {
       return r.result.value;
     };
 
-    await runAssertions(evalJS);
+    await runAssertions(evalJS, send);
 
     ws.close();
     if (errors.length) {
       throw new Error(`Erros no navegador:\n${errors.join('\n')}`);
     }
   } finally {
+    const exitPromise = new Promise((res) => {
+      if (chrome.exitCode !== null || chrome.signalCode !== null) return res();
+      chrome.once('exit', res);
+      setTimeout(res, 1000);
+    });
     chrome.kill('SIGKILL');
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    await exitPromise;
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {}
   }
 }
 
@@ -298,13 +306,184 @@ async function testOfflineStandaloneFile() {
   });
 }
 
+async function testMobileResponsiveness() {
+  const server = http.createServer((req, res) => {
+    const reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
+    const filePath = path.join(DIST, reqPath === '/' ? 'index.html' : reqPath);
+    if (!filePath.startsWith(DIST) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      res.writeHead(404);
+      res.end('Not Found');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' });
+    fs.createReadStream(filePath).pipe(res);
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  try {
+    await runChromeSession(`http://127.0.0.1:${port}/`, async (evalJS, send) => {
+      // Prepara uma sessão concluída no histórico para auditar todas as sub-abas e modal de edição
+      await evalJS(`(async () => {
+        const waitFor = async (sel, timeoutMs = 8000) => {
+          const t0 = Date.now();
+          while (Date.now() - t0 < timeoutMs) {
+            const el = document.querySelector(sel);
+            if (el) return el;
+            await new Promise(r => setTimeout(r, 50));
+          }
+          throw new Error("Timeout aguardando seletor: " + sel);
+        };
+        (await waitFor("[data-home-action=start][data-id=w_push]")).click();
+        const wInp = await waitFor("input[data-set-field=weight][data-ex='0'][data-set='0']");
+        wInp.value = "80"; wInp.dispatchEvent(new Event("input", { bubbles: true }));
+        document.querySelector("[data-action=toggle-set][data-ex='0'][data-set='0']").click();
+        document.querySelector("[data-action=finish-workout]").click();
+        document.querySelector("app-modal #btn-confirm-finish").click();
+        document.querySelector("[data-hist-action=subtab][data-sub=body]").click();
+        document.querySelector("[data-hist-action=add-body-metric]").click();
+        document.querySelector("app-modal #bm-weight").value = "78.5";
+        document.querySelector("app-modal #body-metric-form").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+        document.querySelector("app-bottom-nav .nav-btn[data-tab=home]").click();
+        // Inicia novo treino para manter a aba Treino ativa durante a auditoria
+        (await waitFor("[data-home-action=start][data-id=w_push]")).click();
+        document.querySelector("app-bottom-nav .nav-btn[data-tab=home]").click();
+      })()`);
+
+      const viewports = [
+        { width: 320, height: 568 },
+        { width: 360, height: 800 },
+        { width: 390, height: 844 }
+      ];
+
+      for (const vp of viewports) {
+        await send('Emulation.setDeviceMetricsOverride', {
+          width: vp.width,
+          height: vp.height,
+          deviceScaleFactor: 2,
+          mobile: true
+        });
+        await new Promise((r) => setTimeout(r, 120));
+
+        const report = await evalJS(`(async () => {
+          const check = (label) => {
+            const sw = document.documentElement.scrollWidth;
+            const iw = window.innerWidth;
+            return { label, scrollWidth: sw, innerWidth: iw, ok: sw <= iw };
+          };
+          const results = [];
+          const raf = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+          // Hoje
+          document.querySelector("app-bottom-nav .nav-btn[data-tab=home]").click();
+          await raf();
+          results.push(check("home"));
+
+          // Modo Treino ativo
+          document.querySelector("app-bottom-nav .nav-btn[data-tab=workout]").click();
+          await raf();
+          results.push(check("workout"));
+
+          const wInp = document.querySelector("input[data-set-field=weight][data-ex='0'][data-set='0']");
+          const rInp = document.querySelector("input[data-set-field=reps][data-ex='0'][data-set='0']");
+          const weightInputWidth = wInp ? Math.round(wInp.getBoundingClientRect().width) : 0;
+          const repsInputWidth = rInp ? Math.round(rInp.getBoundingClientRect().width) : 0;
+
+          const activeBar = document.querySelector(".active-header-bar");
+          const activeBarSticky = activeBar ? getComputedStyle(activeBar).position === "sticky" : false;
+
+          // Dispara barra de descanso flutuante e verifica se cabe na viewport
+          document.querySelector("[data-action=manual-rest]")?.click();
+          await raf();
+          const restBar = document.querySelector(".rest-bar");
+          const restRect = restBar ? restBar.getBoundingClientRect() : null;
+          const restBarFits = restRect ? (restRect.left >= -1 && restRect.right <= window.innerWidth + 1) : false;
+          const restBtns = Array.from(document.querySelectorAll(".rest-bar-actions .btn"));
+          const restBtnMinH = restBtns.length ? Math.min(...restBtns.map(b => b.getBoundingClientRect().height)) : 0;
+          document.querySelector("[data-rest-action=stop]")?.click();
+
+          // Fichas + sub-tela de exercícios
+          document.querySelector("app-bottom-nav .nav-btn[data-tab=plans]").click();
+          await raf();
+          results.push(check("plans"));
+          document.querySelector("[data-plans-action=open-exercises]")?.click();
+          await raf();
+          results.push(check("plans-exercises"));
+          const exActionBtns = Array.from(document.querySelectorAll(".exercise-edit-actions .btn-icon"));
+          const exActionMinSize = exActionBtns.length
+            ? Math.min(...exActionBtns.map(b => Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height)))
+            : 0;
+          document.querySelector("[data-plans-action=back]")?.click();
+
+          // Evolução (todas as sub-abas)
+          document.querySelector("app-bottom-nav .nav-btn[data-tab=history]").click();
+          await raf();
+          for (const sub of ["sessions", "muscles", "progress", "records", "body"]) {
+            document.querySelector(\`[data-hist-action=subtab][data-sub=\${sub}]\`).click();
+            await raf();
+            results.push(check(\`history-\${sub}\`));
+          }
+
+          // Modal de edição de sessão
+          document.querySelector("[data-hist-action=subtab][data-sub=sessions]").click();
+          await raf();
+          document.querySelector("[data-hist-action=edit]")?.click();
+          await raf();
+          const editModal = document.querySelector("app-modal .modal-sheet");
+          const modalOverflow = editModal ? editModal.scrollWidth > editModal.clientWidth + 1 : false;
+          results.push({ label: "session-edit-modal", scrollWidth: editModal?.scrollWidth || 0, innerWidth: editModal?.clientWidth || 0, ok: !modalOverflow });
+          document.querySelector("app-modal [data-modal-action=close]")?.click();
+
+          // Ajustes
+          document.querySelector("app-bottom-nav .nav-btn[data-tab=settings]").click();
+          await raf();
+          results.push(check("settings"));
+
+          return { results, weightInputWidth, repsInputWidth, activeBarSticky, restBarFits, restBtnMinH: Math.round(restBtnMinH), exActionMinSize: Math.round(exActionMinSize) };
+        })()`);
+
+        const failed = report.results.filter((r) => !r.ok);
+        console.log(`E2E [mobile ${vp.width}x${vp.height}]:`, JSON.stringify({
+          overflows: failed,
+          weightInputWidth: report.weightInputWidth,
+          repsInputWidth: report.repsInputWidth,
+          activeBarSticky: report.activeBarSticky,
+          restBarFits: report.restBarFits,
+          restBtnMinH: report.restBtnMinH,
+          exActionMinSize: report.exActionMinSize
+        }));
+
+        if (failed.length) {
+          throw new Error(`Overflow horizontal em ${vp.width}x${vp.height}: ${JSON.stringify(failed)}`);
+        }
+        if (!report.activeBarSticky) {
+          throw new Error(`Barra sticky do treino ativo quebrou em ${vp.width}x${vp.height}`);
+        }
+        if (!report.restBarFits || report.restBtnMinH < 44) {
+          throw new Error(`Barra de descanso flutuante inválida em ${vp.width}x${vp.height}: fits=${report.restBarFits} minH=${report.restBtnMinH}`);
+        }
+        if (report.exActionMinSize < 44) {
+          throw new Error(`Botões de ação de exercício menores que 44px em ${vp.width}x${vp.height}: ${report.exActionMinSize}px`);
+        }
+        if ((vp.width === 360 || vp.width === 390) && (report.weightInputWidth < 60 || report.repsInputWidth < 60)) {
+          throw new Error(`Input de carga/reps estreito demais em ${vp.width}x${vp.height}: weight=${report.weightInputWidth}px reps=${report.repsInputWidth}px`);
+        }
+      }
+    });
+  } finally {
+    server.close();
+  }
+}
+
 async function main() {
   if (!fs.existsSync(DIST)) {
     throw new Error('Pasta dist/ não encontrada. Execute `npm run build` antes de `npm run test:e2e`.');
   }
   await testDistPWA();
+  await testMobileResponsiveness();
   await testOfflineStandaloneFile();
-  console.log('Todos os testes E2E (PWA dist/ + arquivo único offline via file://) passaram!');
+  console.log('Todos os testes E2E (PWA dist/ + responsividade mobile + arquivo único offline via file://) passaram!');
 }
 
 main().catch((err) => {
