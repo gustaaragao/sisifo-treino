@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseChangelogMarkdown } from '../src/utils/changelog.js';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
@@ -181,6 +183,122 @@ export function analyzeRelease({ forcedBump = 'auto', cwd = ROOT } = {}) {
   };
 }
 
+function stripEmojis(str) {
+  return String(str || '')
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/[\uFE0F\u200D]/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function jsString(value) {
+  return `'${String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')}'`;
+}
+
+function readExistingSummaries(dataPath) {
+  const summaries = new Map();
+  if (!fs.existsSync(dataPath)) return summaries;
+  const raw = fs.readFileSync(dataPath, 'utf8');
+  const entryRe = /version:\s*'([^']+)'[\s\S]*?summary:\s*('(?:\\'|[^'])*'|"(?:\\"|[^"])*")/g;
+  for (const m of raw.matchAll(entryRe)) {
+    const version = m[1];
+    const quoted = m[2];
+    const summary = quoted.startsWith("'")
+      ? quoted.slice(1, -1).replace(/\\'/g, "'").replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\\\/g, '\\')
+      : JSON.parse(quoted);
+    const cleaned = stripEmojis(summary);
+    if (cleaned) summaries.set(version, cleaned);
+  }
+  return summaries;
+}
+
+function buildReleaseSummary(entry) {
+  const priority = ['breaking', 'feat', 'fix', 'improve', 'maintenance'];
+  for (const cat of priority) {
+    const sec = entry.sections.find((s) => s.category === cat && s.items.length > 0);
+    if (sec) {
+      const text = stripEmojis(sec.items[0].text);
+      if (text) {
+        const cap = text.charAt(0).toUpperCase() + text.slice(1);
+        return cap.endsWith('.') ? cap : `${cap}.`;
+      }
+    }
+  }
+  return 'Release de manutenção.';
+}
+
+export function formatChangelogDataModule(entries) {
+  const renderedEntries = entries.map((entry) => {
+    const prevVal = entry.previousVersion ? jsString(entry.previousVersion) : 'null';
+    const renderedSections = entry.sections.map((section) => {
+      const renderedItems = section.items.map((item) =>
+        `          { scope: ${jsString(item.scope)}, text: ${jsString(item.text)}, hash: ${jsString(item.hash)} }`
+      ).join(',\n');
+      return [
+        '      {',
+        `        category: ${jsString(section.category)},`,
+        '        items: [',
+        renderedItems,
+        '        ]',
+        '      }'
+      ].join('\n');
+    }).join(',\n');
+
+    return [
+      '  {',
+      `    version: ${jsString(entry.version)},`,
+      `    date: ${jsString(entry.date)},`,
+      `    previousVersion: ${prevVal},`,
+      `    summary: ${jsString(entry.summary)},`,
+      '    sections: [',
+      renderedSections,
+      '    ]',
+      '  }'
+    ].join('\n');
+  }).join(',\n');
+
+  return `export const CHANGELOG_ENTRIES = Object.freeze([\n${renderedEntries}\n]);\n`;
+}
+
+export function syncChangelogDataModule(markdown, cwd = ROOT) {
+  const dataPath = path.join(cwd, 'src', 'core', 'changelog-data.js');
+  const existingSummaries = readExistingSummaries(dataPath);
+  const parsed = parseChangelogMarkdown(markdown);
+
+  const sanitized = parsed.map((entry) => {
+    const sections = entry.sections
+      .map((section) => ({
+        category: section.category,
+        items: section.items
+          .map((item) => ({
+            scope: stripEmojis(item.scope),
+            text: stripEmojis(item.text),
+            hash: String(item.hash || '').trim()
+          }))
+          .filter((item) => item.text.length > 0)
+      }))
+      .filter((section) => section.items.length > 0);
+
+    const normalizedEntry = {
+      version: entry.version,
+      date: entry.date,
+      previousVersion: entry.previousVersion || null,
+      summary: existingSummaries.get(entry.version) || buildReleaseSummary({ sections }),
+      sections
+    };
+
+    return normalizedEntry;
+  });
+
+  fs.mkdirSync(path.dirname(dataPath), { recursive: true });
+  fs.writeFileSync(dataPath, formatChangelogDataModule(sanitized), 'utf8');
+  return sanitized;
+}
+
 export function applyReleaseVersionFiles(analysis, cwd = ROOT) {
   const pkgPath = path.join(cwd, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
@@ -197,6 +315,8 @@ export function applyReleaseVersionFiles(analysis, cwd = ROOT) {
   }
   const updatedChangelog = `${header}${analysis.notes}\n${existingBody}`.trimEnd() + '\n';
   fs.writeFileSync(changelogPath, updatedChangelog, 'utf8');
+
+  syncChangelogDataModule(updatedChangelog, cwd);
 }
 
 function parseCliArgs(argv) {

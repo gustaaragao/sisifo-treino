@@ -15,6 +15,7 @@ const PRECACHE_ASSETS = [
   './styles/components.css',
   './src/main.js',
   './src/core/constants.js',
+  './src/core/changelog-data.js',
   './src/core/default-data.js',
   './src/core/exercise-catalog.js',
   './src/core/storage.js',
@@ -22,6 +23,7 @@ const PRECACHE_ASSETS = [
   './src/utils/id.js',
   './src/utils/format.js',
   './src/utils/catalog-query.js',
+  './src/utils/changelog.js',
   './src/utils/workout-math.js',
   './src/utils/feedback.js',
   './src/utils/pwa.js',
@@ -53,7 +55,8 @@ const PRECACHE_ASSETS = [
   './src/views/workout-view.js',
   './src/views/plans-view.js',
   './src/views/history-view.js',
-  './src/views/settings-view.js'
+  './src/views/settings-view.js',
+  './src/views/changelog-view.js'
 ];
 
 self.addEventListener('install', (event) => {

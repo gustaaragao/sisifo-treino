@@ -233,13 +233,60 @@ async function testDistPWA() {
         const hasShareBackupBtn = Boolean(document.querySelector("[data-set-action=share-backup]"));
         const hasCsvImportBtn = Boolean(document.querySelector("[data-set-action=import-csv]"));
         const hasApkInfoBtn = Boolean(document.querySelector("[data-set-action=apk-info]"));
+        const hasChangelogBtn = Boolean(document.querySelector("[data-set-action=open-changelog]"));
+
+        // Abre tela de Changelog a partir de Ajustes, valida releases, filtro, busca sem perder foco e retorno
+        document.querySelector("[data-set-action=open-changelog]")?.click();
+        await waitFor("#changelog-list");
+        const clTitle = document.querySelector(".page-title")?.textContent?.trim();
+        const clHasV161 = Boolean(document.querySelector("details.changelog-entry[data-version='v1.6.1']"));
+        const clInitialCount = document.querySelectorAll("details.changelog-entry").length;
+        const settingsNavActiveOnCl = Boolean(document.querySelector("app-bottom-nav .nav-btn[data-tab=settings].active"));
+
+        document.querySelector("[data-cl-action=filter-category][data-category=fix]").click();
+        const clFixCount = document.querySelectorAll("details.changelog-entry").length;
+        const clFixAllOpen = Array.from(document.querySelectorAll("details.changelog-entry")).every(el => el.open);
+
+        document.querySelector("[data-cl-action=filter-category][data-category=all]").click();
+        const clSearch = document.querySelector("#changelog-search-input");
+        clSearch.focus();
+        clSearch.value = "541a92b";
+        clSearch.dispatchEvent(new Event("input", { bubbles: true }));
+        const clKeptFocus = document.activeElement === clSearch;
+        const clSearchMatches = Array.from(document.querySelectorAll("details.changelog-entry")).map(el => el.dataset.version);
+
+        // Estado vazio + limpar filtros (preserva foco na busca)
+        clSearch.value = "zzz-inexistente";
+        clSearch.dispatchEvent(new Event("input", { bubbles: true }));
+        const clHasEmptyState = Boolean(document.querySelector("#changelog-list .changelog-empty"));
+        document.querySelector("[data-cl-action=clear-filters]").click();
+        const clClearedCount = document.querySelectorAll("details.changelog-entry").length;
+        const clClearKeptFocus = document.activeElement === clSearch;
+
+        // Expandir todas / Recolher antigas
+        const clToggleBtn = document.querySelector("#changelog-toggle-all");
+        clToggleBtn.click();
+        const clAllExpandedOpen = Array.from(document.querySelectorAll("details.changelog-entry")).every(el => el.open);
+        const clToggleLabelExpanded = clToggleBtn.textContent.trim();
+        clToggleBtn.click();
+        const clCollapsedOpenCount = document.querySelectorAll("details.changelog-entry[open]").length;
+        const clToggleLabelCollapsed = clToggleBtn.textContent.trim();
+
+        document.querySelector("[data-cl-action=back]").click();
+        await waitFor("#settings-pwa-card");
+        const returnedToSettings = document.querySelector(".page-title")?.textContent?.trim() === "Configurações";
 
         return {
           definedAll, hasDemoSvg, hasMuscleMapSvg, keptFocus, hasPlateDiagram,
           warmupCount, hasRirFilled, hasMonthCal, hasHeatmap, prBoardCount,
           hasBodyChart, catalogItemsCount,
           swRegistered: Boolean(swReg), offlineHref, versionBadge,
-          injectedVersion, snapshotItems, hasShareBackupBtn, hasCsvImportBtn, hasApkInfoBtn
+          injectedVersion, snapshotItems, hasShareBackupBtn, hasCsvImportBtn, hasApkInfoBtn,
+          hasChangelogBtn, clTitle, clHasV161, clInitialCount, settingsNavActiveOnCl,
+          clFixCount, clFixAllOpen, clKeptFocus, clSearchMatches,
+          clHasEmptyState, clClearedCount, clClearKeptFocus,
+          clAllExpandedOpen, clToggleLabelExpanded, clCollapsedOpenCount, clToggleLabelCollapsed,
+          returnedToSettings
         };
       })()`);
 
@@ -263,6 +310,24 @@ async function testDistPWA() {
         !res.hasShareBackupBtn ||
         !res.hasCsvImportBtn ||
         !res.hasApkInfoBtn ||
+        !res.hasChangelogBtn ||
+        res.clTitle !== 'Histórico de Atualizações' ||
+        !res.clHasV161 ||
+        res.clInitialCount < 10 ||
+        !res.settingsNavActiveOnCl ||
+        res.clFixCount < 3 ||
+        !res.clFixAllOpen ||
+        !res.clKeptFocus ||
+        res.clSearchMatches.length !== 1 ||
+        res.clSearchMatches[0] !== 'v1.6.0' ||
+        !res.clHasEmptyState ||
+        res.clClearedCount !== res.clInitialCount ||
+        !res.clClearKeptFocus ||
+        !res.clAllExpandedOpen ||
+        res.clToggleLabelExpanded !== 'Recolher antigas' ||
+        res.clCollapsedOpenCount !== 2 ||
+        res.clToggleLabelCollapsed !== 'Expandir todas' ||
+        !res.returnedToSettings ||
         res.offlineHref !== './sisifo-treino-offline.html'
       ) {
         throw new Error(`Falha no E2E dist/: ${JSON.stringify(res)}`);
