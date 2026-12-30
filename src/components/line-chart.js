@@ -63,7 +63,7 @@ export class LineChartElement extends HTMLElement {
     const W = 460;
     const H = 205;
     const padL = 52;
-    const padR = 16;
+    const padR = 24;
     const padT = 18;
     const padB = 36;
     const innerW = W - padL - padR;
@@ -127,7 +127,10 @@ export class LineChartElement extends HTMLElement {
 
     const xLabels = coords.map((c, idx) => {
       if (!xLabelIndices.has(idx)) return '';
-      return `<text x="${c.x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#a1a1aa" font-size="13">${esc(c.label)}</text>`;
+      let anchor = 'middle';
+      if (coords.length > 1 && idx === 0) anchor = 'start';
+      else if (coords.length > 1 && idx === coords.length - 1) anchor = 'end';
+      return `<text x="${c.x.toFixed(1)}" y="${H - 10}" text-anchor="${anchor}" fill="#a1a1aa" font-size="13">${esc(c.label)}</text>`;
     }).join('');
 
     const circles = coords.map((c) => `

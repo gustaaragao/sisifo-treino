@@ -49,8 +49,8 @@ export function openSessionEditModal(sessionId) {
                 <input type="number" inputmode="decimal" step="any" min="0" class="input tabular" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="weight" value="${esc(st.weight)}" aria-label="Carga" />
                 <input type="number" inputmode="numeric" min="0" class="input tabular" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="reps" value="${esc(st.reps)}" aria-label="Repetições" />
               `}
-              <label class="session-edit-check-label" aria-label="Marcar série ${setIdx + 1} como concluída">
-                <input type="checkbox" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="completed" ${st.completed ? 'checked' : ''} aria-label="Concluída" />
+              <label class="session-edit-check-label">
+                <input type="checkbox" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="completed" ${st.completed ? 'checked' : ''} aria-label="Marcar série ${setIdx + 1} como concluída" />
               </label>
             </div>
           `).join('')}

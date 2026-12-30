@@ -842,6 +842,7 @@
   border-radius: var(--radius-lg);
   padding: 14px;
   margin-bottom: 14px;
+  overflow: hidden;
 }
 
 .chart-header {
@@ -1158,8 +1159,8 @@
   flex-shrink: 0;
 }
 
-.btn-delete-workout {
-  flex: 0 0 44px !important;
+.btn-row > .btn-delete-workout {
+  flex: 0 0 44px;
   width: 44px;
   min-width: 44px;
   padding: 0;
@@ -1227,6 +1228,10 @@
 }
 
 @media (max-width: 440px) {
+  .set-controls-grid {
+    grid-template-columns: 1fr;
+  }
+
   .set-controls-timed {
     grid-template-columns: 1fr 1fr;
   }
@@ -1276,10 +1281,6 @@
 }
 
 @media (max-width: 380px) {
-  .set-controls-grid {
-    grid-template-columns: 1fr;
-  }
-
   .month-calendar-weekdays,
   .month-calendar-grid {
     gap: 2px;
@@ -1348,6 +1349,15 @@
 
   .update-banner {
     width: calc(100% - 20px);
+  }
+
+  .rest-bar-actions {
+    gap: 4px;
+  }
+
+  .rest-bar-actions .btn {
+    padding: 8px 2px;
+    font-size: 0.78rem;
   }
 }
 

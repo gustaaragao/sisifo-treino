@@ -354,7 +354,10 @@ async function testMobileResponsiveness() {
       const viewports = [
         { width: 320, height: 568 },
         { width: 360, height: 800 },
-        { width: 390, height: 844 }
+        { width: 380, height: 800 },
+        { width: 390, height: 844 },
+        { width: 412, height: 915 },
+        { width: 430, height: 932 }
       ];
 
       for (const vp of viewports) {
@@ -368,9 +371,22 @@ async function testMobileResponsiveness() {
 
         const report = await evalJS(`(async () => {
           const check = (label) => {
-            const sw = document.documentElement.scrollWidth;
             const iw = window.innerWidth;
-            return { label, scrollWidth: sw, innerWidth: iw, ok: sw <= iw };
+            const sw = document.documentElement.scrollWidth;
+            const offenders = [];
+            if (sw > iw) offenders.push({ el: "document", sw, iw });
+            const nodes = document.querySelectorAll("#app-container, #app-container .card, #app-container .exercise-card, #app-container .chart-card, .rest-bar.visible");
+            nodes.forEach((el) => {
+              const r = el.getBoundingClientRect();
+              if (r.width === 0 && r.height === 0) return;
+              if (r.right > iw + 1 || r.left < -1) {
+                offenders.push({ el: el.className || el.id, left: Math.round(r.left), right: Math.round(r.right), iw });
+              }
+              if (el.scrollWidth > el.clientWidth + 1) {
+                offenders.push({ el: (el.className || el.id) + ":scroll", sw: el.scrollWidth, cw: el.clientWidth });
+              }
+            });
+            return { label, scrollWidth: sw, innerWidth: iw, ok: offenders.length === 0, offenders };
           };
           const results = [];
           const raf = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -390,17 +406,32 @@ async function testMobileResponsiveness() {
           const weightInputWidth = wInp ? Math.round(wInp.getBoundingClientRect().width) : 0;
           const repsInputWidth = rInp ? Math.round(rInp.getBoundingClientRect().width) : 0;
 
+          // Valida position: sticky real rolando a página
           const activeBar = document.querySelector(".active-header-bar");
-          const activeBarSticky = activeBar ? getComputedStyle(activeBar).position === "sticky" : false;
+          window.scrollTo(0, 300);
+          await raf();
+          const stickyTopAfterScroll = activeBar ? Math.round(activeBar.getBoundingClientRect().top) : 999;
+          const activeBarSticky = activeBar
+            ? (getComputedStyle(activeBar).position === "sticky" && stickyTopAfterScroll <= 1 && stickyTopAfterScroll >= -1)
+            : false;
+          window.scrollTo(0, 0);
+          await raf();
 
-          // Dispara barra de descanso flutuante e verifica se cabe na viewport
+          // Dispara barra de descanso flutuante, pausa ("Retomar") e verifica se cabe sem truncar
           document.querySelector("[data-action=manual-rest]")?.click();
+          await raf();
+          const toggleRestBtn = document.querySelector("[data-rest-action=toggle]");
+          toggleRestBtn?.click();
           await raf();
           const restBar = document.querySelector(".rest-bar");
           const restRect = restBar ? restBar.getBoundingClientRect() : null;
           const restBarFits = restRect ? (restRect.left >= -1 && restRect.right <= window.innerWidth + 1) : false;
           const restBtns = Array.from(document.querySelectorAll(".rest-bar-actions .btn"));
           const restBtnMinH = restBtns.length ? Math.min(...restBtns.map(b => b.getBoundingClientRect().height)) : 0;
+          const restBtnOverflows = restBtns
+            .filter(b => b.scrollWidth > b.clientWidth)
+            .map(b => ({ text: b.textContent.trim(), sw: b.scrollWidth, cw: b.clientWidth }));
+          const restToggleLabel = toggleRestBtn?.textContent?.trim() || "";
           document.querySelector("[data-rest-action=stop]")?.click();
 
           // Fichas + sub-tela de exercícios
@@ -416,13 +447,25 @@ async function testMobileResponsiveness() {
             : 0;
           document.querySelector("[data-plans-action=back]")?.click();
 
-          // Evolução (todas as sub-abas)
+          // Evolução (todas as sub-abas) + verificação dos rótulos SVG do eixo X
           document.querySelector("app-bottom-nav .nav-btn[data-tab=history]").click();
           await raf();
+          let chartLabelOutOfBounds = [];
           for (const sub of ["sessions", "muscles", "progress", "records", "body"]) {
             document.querySelector(\`[data-hist-action=subtab][data-sub=\${sub}]\`).click();
             await raf();
             results.push(check(\`history-\${sub}\`));
+            if (sub === "progress") {
+              document.querySelectorAll(".chart-card").forEach((card) => {
+                const cr = card.getBoundingClientRect();
+                card.querySelectorAll("svg text").forEach((t) => {
+                  const tr = t.getBoundingClientRect();
+                  if (tr.right > cr.right + 1 || tr.left < cr.left - 1) {
+                    chartLabelOutOfBounds.push({ text: t.textContent, left: Math.round(tr.left), right: Math.round(tr.right), cardLeft: Math.round(cr.left), cardRight: Math.round(cr.right) });
+                  }
+                });
+              });
+            }
           }
 
           // Modal de edição de sessão
@@ -432,7 +475,7 @@ async function testMobileResponsiveness() {
           await raf();
           const editModal = document.querySelector("app-modal .modal-sheet");
           const modalOverflow = editModal ? editModal.scrollWidth > editModal.clientWidth + 1 : false;
-          results.push({ label: "session-edit-modal", scrollWidth: editModal?.scrollWidth || 0, innerWidth: editModal?.clientWidth || 0, ok: !modalOverflow });
+          results.push({ label: "session-edit-modal", scrollWidth: editModal?.scrollWidth || 0, innerWidth: editModal?.clientWidth || 0, ok: !modalOverflow, offenders: modalOverflow ? [{ el: "modal-sheet" }] : [] });
           document.querySelector("app-modal [data-modal-action=close]")?.click();
 
           // Ajustes
@@ -440,7 +483,19 @@ async function testMobileResponsiveness() {
           await raf();
           results.push(check("settings"));
 
-          return { results, weightInputWidth, repsInputWidth, activeBarSticky, restBarFits, restBtnMinH: Math.round(restBtnMinH), exActionMinSize: Math.round(exActionMinSize) };
+          return {
+            results,
+            weightInputWidth,
+            repsInputWidth,
+            activeBarSticky,
+            stickyTopAfterScroll,
+            restBarFits,
+            restBtnMinH: Math.round(restBtnMinH),
+            restBtnOverflows,
+            restToggleLabel,
+            exActionMinSize: Math.round(exActionMinSize),
+            chartLabelOutOfBounds
+          };
         })()`);
 
         const failed = report.results.filter((r) => !r.ok);
@@ -449,25 +504,32 @@ async function testMobileResponsiveness() {
           weightInputWidth: report.weightInputWidth,
           repsInputWidth: report.repsInputWidth,
           activeBarSticky: report.activeBarSticky,
+          stickyTopAfterScroll: report.stickyTopAfterScroll,
           restBarFits: report.restBarFits,
           restBtnMinH: report.restBtnMinH,
-          exActionMinSize: report.exActionMinSize
+          restToggleLabel: report.restToggleLabel,
+          restBtnOverflows: report.restBtnOverflows,
+          exActionMinSize: report.exActionMinSize,
+          chartLabelOutOfBounds: report.chartLabelOutOfBounds
         }));
 
         if (failed.length) {
-          throw new Error(`Overflow horizontal em ${vp.width}x${vp.height}: ${JSON.stringify(failed)}`);
+          throw new Error(`Overflow horizontal real em ${vp.width}x${vp.height}: ${JSON.stringify(failed)}`);
         }
         if (!report.activeBarSticky) {
-          throw new Error(`Barra sticky do treino ativo quebrou em ${vp.width}x${vp.height}`);
+          throw new Error(`Barra sticky do treino ativo não fixou ao rolar em ${vp.width}x${vp.height}: top=${report.stickyTopAfterScroll}`);
         }
-        if (!report.restBarFits || report.restBtnMinH < 44) {
-          throw new Error(`Barra de descanso flutuante inválida em ${vp.width}x${vp.height}: fits=${report.restBarFits} minH=${report.restBtnMinH}`);
+        if (!report.restBarFits || report.restBtnMinH < 44 || report.restBtnOverflows.length) {
+          throw new Error(`Barra de descanso flutuante inválida em ${vp.width}x${vp.height}: fits=${report.restBarFits} minH=${report.restBtnMinH} overflows=${JSON.stringify(report.restBtnOverflows)}`);
         }
         if (report.exActionMinSize < 44) {
           throw new Error(`Botões de ação de exercício menores que 44px em ${vp.width}x${vp.height}: ${report.exActionMinSize}px`);
         }
-        if ((vp.width === 360 || vp.width === 390) && (report.weightInputWidth < 60 || report.repsInputWidth < 60)) {
+        if (report.weightInputWidth < 80 || report.repsInputWidth < 80) {
           throw new Error(`Input de carga/reps estreito demais em ${vp.width}x${vp.height}: weight=${report.weightInputWidth}px reps=${report.repsInputWidth}px`);
+        }
+        if (report.chartLabelOutOfBounds.length) {
+          throw new Error(`Rótulo SVG do gráfico vazou do card em ${vp.width}x${vp.height}: ${JSON.stringify(report.chartLabelOutOfBounds)}`);
         }
       }
     });
