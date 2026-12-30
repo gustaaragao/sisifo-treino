@@ -1,41 +1,44 @@
 # Sísifo Treino
 
-Diário pessoal de treinos de academia **exclusivamente mobile (Android APK 100% offline)** — sem hospedagem web nem versão desktop.
+Diário pessoal de treinos de academia **100% offline para Android e iOS**, desenvolvido em **React Native (Expo SDK 52 + TypeScript)**.
 
 ## Funcionalidades principais
 
-- **Modo treino:** registro rápido de carga/reps/tempo sem perda de foco, tipos de série (Normal, Aquecimento, Drop-set, Falha), gerador de aquecimento, calculadora de anilhas, RIR/RPE, notas fixadas por exercício, sugestão de sobrecarga progressiva, troca/adição de exercício no meio do treino, treino livre e cronômetro de descanso persistente com notificação nativa.
+- **Modo treino:** registro rápido de carga/reps/tempo sem perda de foco, tipos de série (Normal, Aquecimento, Drop-set, Falha), gerador de aquecimento, calculadora de anilhas, RIR/RPE, notas fixadas por exercício, sugestão de sobrecarga progressiva, troca/adição de exercício no meio do treino, treino livre e cronômetro de descanso persistente com notificações locais.
 
-- **Fichas e catálogo:** múltiplas fichas, reordenação por arraste, catálogo com 84 exercícios em português (guia passo a passo, animação SVG e mapa muscular).
+- **Fichas e catálogo:** múltiplas fichas, reordenação de exercícios, catálogo com 84 exercícios em português (guia passo a passo, animação SVG e mapa muscular anatômico).
 
 - **Histórico e evolução:** calendário mensal, streak semanal, volume semanal por músculo com mapa de calor interativo, gráficos SVG de 1RM estimado (Epley/Brzycki), carga e volume, quadro de recordes pessoais (PRs e Rep Maxes), peso/medidas corporais com média móvel de 7 dias e força relativa.
 
-- **Backup e portabilidade:** persistência dupla (`IndexedDB` + `localStorage`), cofre local de auto-snapshots, backup/mesclagem JSON e importação/exportação CSV compatível com Strong e Hevy.
+- **Primeiros passos e Changelog:** tour guiado interativo de 7 passos e tela offline de histórico de versões.
+
+- **Backup e portabilidade:** armazenamento local (`AsyncStorage`), cofre local de auto-snapshots (últimos 8 pontos), backup/mesclagem JSON e importação/exportação CSV compatível com Strong e Hevy.
 
 ## Arquitetura
 
-- **Shell nativo Android (`android/`):** WebView nativa com `WebViewAssetLoader` servindo os arquivos embutidos em `assets/www/` (sem servidor externo) e ponte `window.SisifoAndroid` para recursos do celular (compartilhar/salvar backups, vibração/haptic, tela ligada, alarmes de descanso e atualização via GitHub Releases).
-- **Interface Vanilla Web pura (`src/`, `styles/`):** HTML5 semântico, CSS Custom Properties e ES Modules nativos (zero frameworks e zero dependências npm), organizados em `views/` (telas com ciclo `mount`/`cleanup`), `components/` (Web Components em Light DOM), `services/` (casos de uso), `core/` (estado Pub/Sub e catálogo) e `utils/` (funções puras).
-- **Persistência local offline:** gravação dupla em `IndexedDB` + espelho síncrono em `localStorage`, com Cofre Local de auto-snapshots (últimos 8 pontos de restauração).
-- **Empacotamento:** `npm run build` gera `dist/` e `npm run android:prepare` copia o bundle para `android/app/src/main/assets/www/`. A cópia em arquivo único `dist/sisifo-treino-offline.html` é gerada apenas como artefato secundário de contingência.
+- **React Native + Expo CNG (`App.tsx`, `app.config.ts`):** base única em TypeScript (`strict: true`) compilada nativamente para **Android e iOS** via `expo prebuild`.
+- **Camadas (`src/`):** `screens/` (telas), `navigation/` (React Navigation Bottom Tabs + Stack), `components/` (UI base, SVGs anatômicos, gráficos e 10 modais), `services/` (sessão ativa, descanso, backup, tour e atualizador), `core/` (store Pub/Sub, storage, migração v1→v2, catálogo e changelog) e `utils/` (funções puras).
+- **Módulos nativos Android (`plugins/`):**
+  - `LegacyWebViewMigratorModule.kt`: migra silenciosamente na 1ª abertura os treinos, histórico e snapshots da versão `v1.x` (WebView `IndexedDB`/`localStorage` em `appassets.androidplatform.net`) para o `AsyncStorage` da `v2.0.0`, sem apagar os dados originais.
+  - `SisifoUpdaterModule.kt` + `ApkUpdater.java`: verifica novas Releases públicas no GitHub (silenciosamente ao abrir e sob demanda), baixa `sisifo-treino.apk` e abre o instalador do Android mantendo os dados locais.
 
-## Comandos de desenvolvimento e CI (Node >= 20)
-
-> Os comandos de servidor local (`npm run dev`) e testes em navegador (`npm run test:e2e`) existem **exclusivamente para desenvolvimento e validação em CI** — o produto final é apenas o APK Android.
+## Comandos (Node >= 20)
 
 ```bash
-npm run dev              # Preview local em navegador (apenas desenvolvimento)
-npm run lint:check       # Valida sintaxe JS, JSONs, precache SW e zero URLs externas
-npm test                 # Testes unitários (node:test)
-npm run build            # Gera dist/ e a cópia secundária dist/sisifo-treino-offline.html
-npm run android:prepare  # Copia dist/ e ícones para android/
-npm run test:e2e         # Testes E2E em Chrome headless (CI: dist/ + HTML de contingência)
+npm ci                   # Instala dependências
+npm run start            # Metro bundler (Expo)
+npm run typecheck        # Verificação TypeScript strict (tsc --noEmit)
+npm run lint:check       # Valida scripts/plugins, ausência de emojis e arquivos nativos
+npm test                 # Testes unitários e de telas (Jest + Testing Library)
+npm run prebuild:android # Gera projeto nativo Android via Config Plugin
+npm run prebuild:ios     # Gera projeto nativo iOS (macOS/Xcode)
 ```
 
 ## Instalação e atualização no Android
 
 1. Baixe `sisifo-treino.apk` na página de **Releases** do GitHub e instale no celular.
-2. Com o repositório público, o próprio aplicativo verifica automaticamente novas Releases ao abrir com internet (ou pelo botão **Verificar atualização** em Configurações), baixa o APK e abre o instalador do Android em 1 toque.
+2. Celulares já com a `v1.x` (WebView) atualizam por cima (`com.sisifo.treino` + mesma keystore fixa) e migram automaticamente todos os treinos, histórico e snapshots para a `v2.0.0` na primeira abertura.
+3. A partir da `v1.6.0+`, o próprio aplicativo verifica automaticamente novas Releases ao abrir com internet (ou pelo botão **Verificar atualização** em Configurações), baixa o APK e abre o instalador do Android.
 
 ## Documentação técnica
 

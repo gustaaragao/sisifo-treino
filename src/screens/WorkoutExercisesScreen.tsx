@@ -78,8 +78,8 @@ export function WorkoutExercisesScreen({
         <View style={styles.missingWrap}>
           <EmptyState
             title="Treino não encontrado"
-            description="Este treino pode ter sido excluído ou movido."
-            actionLabel="Voltar para Fichas"
+            message="Este treino pode ter sido excluído ou movido."
+            actionTitle="Voltar para Fichas"
             onAction={handleBack}
           />
         </View>
@@ -167,14 +167,14 @@ export function WorkoutExercisesScreen({
       >
         <View style={styles.topActions}>
           <Button
-            label="Da biblioteca"
+            title="Da biblioteca"
             variant="primary"
             size="sm"
             style={styles.actionFlex}
             onPress={() => setPickerVisible(true)}
           />
           <Button
-            label="+ Personalizado"
+            title="+ Personalizado"
             variant="secondary"
             size="sm"
             style={styles.actionFlex}
@@ -186,8 +186,8 @@ export function WorkoutExercisesScreen({
           <Card>
             <EmptyState
               title="Treino sem exercícios"
-              description="Adicione exercícios da biblioteca visual ou crie um exercício personalizado."
-              actionLabel="Abrir biblioteca"
+              message="Adicione exercícios da biblioteca visual ou crie um exercício personalizado."
+              actionTitle="Abrir biblioteca"
               onAction={() => setPickerVisible(true)}
             />
           </Card>
@@ -316,7 +316,7 @@ export function WorkoutExercisesScreen({
       <ExerciseFormModal
         visible={editingExercise !== undefined}
         workoutId={workout.id}
-        exercise={editingExercise || undefined}
+        exerciseId={editingExercise?.id || null}
         onClose={() => setEditingExercise(undefined)}
         onSaved={() => setEditingExercise(undefined)}
       />

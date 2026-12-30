@@ -361,7 +361,7 @@ export function HistoryScreen(): React.JSX.Element {
             <View style={styles.dateFilterRow}>
               <Badge label={`Filtro: ${ui.historyDateFilter}`} variant="primary" />
               <Button
-                label="Limpar data"
+                title="Limpar data"
                 variant="ghost"
                 size="sm"
                 onPress={() => store.setUI({ historyDateFilter: '' })}
@@ -383,7 +383,7 @@ export function HistoryScreen(): React.JSX.Element {
           {filteredSessions.length === 0 ? (
             <EmptyState
               title="Nenhuma sessão encontrada"
-              description={
+              message={
                 sessions.length === 0
                   ? 'Finalize seu primeiro treino para acompanhar seu histórico aqui.'
                   : 'Tente limpar a busca ou o filtro de data.'
@@ -414,19 +414,19 @@ export function HistoryScreen(): React.JSX.Element {
                     </View>
                     <View style={styles.sessionActions}>
                       <Button
-                        label="Detalhes"
+                        title="Detalhes"
                         variant="secondary"
                         size="sm"
                         onPress={() => setDetailsSession(sess)}
                       />
                       <Button
-                        label="Editar"
+                        title="Editar"
                         variant="secondary"
                         size="sm"
                         onPress={() => setEditSession(sess)}
                       />
                       <Button
-                        label="Excluir"
+                        title="Excluir"
                         variant="danger"
                         size="sm"
                         onPress={() => setDeleteSessionTarget(sess)}
@@ -549,7 +549,7 @@ export function HistoryScreen(): React.JSX.Element {
           {muscleReport.groups.length === 0 ? (
             <EmptyState
               title="Sem séries neste período"
-              description="Finalize treinos para ver o mapa de calor e a distribuição de volume."
+              message="Finalize treinos para ver o mapa de calor e a distribuição de volume."
             />
           ) : (
             <View style={styles.barList}>
@@ -593,7 +593,7 @@ export function HistoryScreen(): React.JSX.Element {
         <Card>
           <EmptyState
             title="Sem dados para gráficos ainda"
-            description="Complete e salve pelo menos um treino para visualizar sua curva de carga, 1RM estimado e volume."
+            message="Complete e salve pelo menos um treino para visualizar sua curva de carga, 1RM estimado e volume."
           />
         </Card>
       );
@@ -647,7 +647,7 @@ export function HistoryScreen(): React.JSX.Element {
           </ScrollView>
 
           <Button
-            label="Ver guia e mapa muscular"
+            title="Ver guia e mapa muscular"
             variant="secondary"
             size="sm"
             onPress={() => setGuideExerciseName(selectedProgressMeta.name)}
@@ -739,7 +739,7 @@ export function HistoryScreen(): React.JSX.Element {
           <Card>
             <EmptyState
               title="Sem registros nesta janela"
-              description="Tente ampliar o período (ex.: Tudo) para ver a evolução completa."
+              message="Tente ampliar o período (ex.: Tudo) para ver a evolução completa."
             />
           </Card>
         )}
@@ -770,7 +770,7 @@ export function HistoryScreen(): React.JSX.Element {
         <Card>
           <EmptyState
             title="Quadro de recordes vazio"
-            description="Finalize treinos para montar automaticamente seu painel de recordes pessoais (PRs e Rep Maxes)."
+            message="Finalize treinos para montar automaticamente seu painel de recordes pessoais (PRs e Rep Maxes)."
           />
         </Card>
       );
@@ -832,7 +832,7 @@ export function HistoryScreen(): React.JSX.Element {
                     </Text>
                   </View>
                   <Button
-                    label="Ver gráfico"
+                    title="Ver gráfico"
                     variant="secondary"
                     size="sm"
                     onPress={() =>
@@ -914,7 +914,7 @@ export function HistoryScreen(): React.JSX.Element {
           <View style={styles.sectionLabelRow}>
             <Text style={styles.sectionLabel}>Peso corporal e biometria</Text>
             <Button
-              label="+ Registrar"
+              title="+ Registrar"
               variant="primary"
               size="sm"
               onPress={() => setBodyModalState({ visible: true })}
@@ -924,8 +924,8 @@ export function HistoryScreen(): React.JSX.Element {
           {bodyTrend.points.length === 0 ? (
             <EmptyState
               title="Nenhuma pesagem registrada"
-              description="Registre seu peso corporal e medidas opcionais para acompanhar a média móvel de 7 dias e calcular sua força relativa."
-              actionLabel="+ Registrar primeiro peso"
+              message="Registre seu peso corporal e medidas opcionais para acompanhar a média móvel de 7 dias e calcular sua força relativa."
+              actionTitle="+ Registrar primeiro peso"
               onAction={() => setBodyModalState({ visible: true })}
             />
           ) : (
@@ -1012,13 +1012,13 @@ export function HistoryScreen(): React.JSX.Element {
                       </View>
                       <View style={styles.bodyActions}>
                         <Button
-                          label="Editar"
+                          title="Editar"
                           variant="secondary"
                           size="sm"
                           onPress={() => setBodyModalState({ visible: true, entry: m })}
                         />
                         <Button
-                          label="Excluir"
+                          title="Excluir"
                           variant="danger"
                           size="sm"
                           onPress={() => setDeleteBodyTarget(m)}
@@ -1113,7 +1113,7 @@ export function HistoryScreen(): React.JSX.Element {
 
       <SessionDetailsModal
         visible={detailsSession !== null}
-        session={detailsSession}
+        sessionId={detailsSession?.id || null}
         onEdit={() => {
           const target = detailsSession;
           setDetailsSession(null);
@@ -1124,7 +1124,7 @@ export function HistoryScreen(): React.JSX.Element {
 
       <SessionEditModal
         visible={editSession !== null}
-        session={editSession}
+        sessionId={editSession?.id || null}
         onSaved={() => setEditSession(null)}
         onClose={() => setEditSession(null)}
       />
@@ -1138,7 +1138,7 @@ export function HistoryScreen(): React.JSX.Element {
 
       <BodyMetricModal
         visible={bodyModalState.visible}
-        entry={bodyModalState.entry}
+        metricId={bodyModalState.entry?.id || null}
         onSaved={() => setBodyModalState({ visible: false })}
         onClose={() => setBodyModalState({ visible: false })}
       />

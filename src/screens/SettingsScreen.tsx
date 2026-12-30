@@ -465,7 +465,7 @@ export function SettingsScreen({
                 {[60, 90, 120].map((sec) => (
                   <Button
                     key={sec}
-                    label={`${sec}s`}
+                    title={`${sec}s`}
                     variant={Number(s.defaultRest) === sec ? 'primary' : 'secondary'}
                     size="sm"
                     onPress={() => handleDefaultRestPreset(sec)}
@@ -497,7 +497,7 @@ export function SettingsScreen({
             </View>
             <View style={styles.switchControls}>
               <Button
-                label="Testar"
+                title="Testar"
                 variant="ghost"
                 size="sm"
                 onPress={() => {
@@ -521,7 +521,7 @@ export function SettingsScreen({
             </View>
             <View style={styles.switchControls}>
               <Button
-                label="Testar"
+                title="Testar"
                 variant="ghost"
                 size="sm"
                 onPress={() => {
@@ -551,7 +551,7 @@ export function SettingsScreen({
           </View>
 
           <Button
-            label="Compartilhar backup (JSON)"
+            title="Compartilhar backup (JSON)"
             variant="primary"
             block
             onPress={() => { void handleShareBackup(); }}
@@ -560,14 +560,14 @@ export function SettingsScreen({
 
           <View style={styles.gridActions}>
             <Button
-              label="Importar JSON"
+              title="Importar JSON"
               variant="secondary"
               size="sm"
               style={styles.gridActionItem}
               onPress={() => { void handleImportJsonFile(); }}
             />
             <Button
-              label="Importar CSV (Strong/Hevy)"
+              title="Importar CSV (Strong/Hevy)"
               variant="secondary"
               size="sm"
               style={styles.gridActionItem}
@@ -601,21 +601,21 @@ export function SettingsScreen({
             <View style={styles.accordionBody}>
               <View style={styles.gridActions}>
                 <Button
-                  label="Copiar JSON"
+                  title="Copiar JSON"
                   variant="secondary"
                   size="sm"
                   style={styles.gridActionItem}
                   onPress={() => { void handleCopyBackup(); }}
                 />
                 <Button
-                  label="Colar JSON"
+                  title="Colar JSON"
                   variant="secondary"
                   size="sm"
                   style={styles.gridActionItem}
                   onPress={() => setImportModalState({ visible: true, mode: 'paste' })}
                 />
                 <Button
-                  label="Exportar CSV"
+                  title="Exportar CSV"
                   variant="secondary"
                   size="sm"
                   style={styles.gridActionItem}
@@ -626,7 +626,7 @@ export function SettingsScreen({
               <View style={styles.snapshotHeader}>
                 <Text style={styles.sectionLabel}>Cofre local (Auto-Snapshots)</Text>
                 <Button
-                  label="+ Criar ponto"
+                  title="+ Criar ponto"
                   variant="ghost"
                   size="sm"
                   onPress={() => { void handleCreateSnapshot(); }}
@@ -650,7 +650,7 @@ export function SettingsScreen({
                         </Text>
                       </View>
                       <Button
-                        label="Restaurar"
+                        title="Restaurar"
                         variant="secondary"
                         size="sm"
                         onPress={() => setRestoreSnapshotTarget(item)}
@@ -676,7 +676,7 @@ export function SettingsScreen({
 
           {updater.supported ? (
             <Button
-              label={updateLabel}
+              title={updateLabel}
               variant={updater.updateAvailable && updater.updatePhase === 'ready' ? 'primary' : 'secondary'}
               size="sm"
               block
@@ -692,14 +692,14 @@ export function SettingsScreen({
 
           <View style={styles.gridActions}>
             <Button
-              label="Histórico de versões"
+              title="Histórico de versões"
               variant="secondary"
               size="sm"
               style={styles.gridActionItem}
               onPress={handleOpenChangelog}
             />
             <Button
-              label="Tour guiado"
+              title="Tour guiado"
               variant="secondary"
               size="sm"
               style={styles.gridActionItem}
@@ -708,7 +708,7 @@ export function SettingsScreen({
           </View>
 
           <Button
-            label="Sobre o app"
+            title="Sobre o app"
             variant="ghost"
             size="sm"
             block
@@ -738,14 +738,14 @@ export function SettingsScreen({
           {dangerZoneOpen ? (
             <View style={styles.accordionBody}>
               <Button
-                label="Restaurar ficha padrão"
+                title="Restaurar ficha padrão"
                 variant="secondary"
                 size="sm"
                 block
                 onPress={() => setConfirmRestoreDefault(true)}
               />
               <Button
-                label="Apagar todos os dados"
+                title="Apagar todos os dados"
                 variant="danger"
                 size="sm"
                 block
@@ -759,11 +759,10 @@ export function SettingsScreen({
       <BackupImportModal
         visible={importModalState.visible}
         mode={importModalState.mode}
-        currentState={snap.state}
         incomingState={importModalState.incoming}
         onMerge={() => { void handleMergeBackup(); }}
         onReplace={() => { void handleReplaceBackup(); }}
-        onParsed={(parsed) => {
+        onParsedPaste={(parsed) => {
           setImportModalState({ visible: true, mode: 'choice', incoming: parsed });
         }}
         onClose={() => setImportModalState({ visible: false, mode: 'choice' })}
@@ -786,7 +785,7 @@ export function SettingsScreen({
           </Text>
         </View>
         <Button
-          label="Entendi"
+          title="Entendi"
           variant="primary"
           block
           onPress={() => setAboutModalOpen(false)}

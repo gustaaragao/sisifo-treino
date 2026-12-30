@@ -1,67 +1,50 @@
 # AGENTS.md — Guia de Contexto para Agentes de IA
 
-Este documento fornece o contexto técnico e arquitetural essencial para que agentes de IA entendam rapidamente o propósito, as regras e a estrutura do projeto **Sísifo Treino** (`sisifo-treino` · APK Android `com.sisifo.treino`).
+Contexto técnico essencial do **Sísifo Treino** (`com.sisifo.treino`) na arquitetura **v2.0.0 React Native (Expo SDK 52 + TypeScript)** para **Android e iOS**.
 
-## 1. Propósito da Aplicação
-Aplicativo **exclusivamente mobile Android** (`com.sisifo.treino`, **APK 100% offline** via WebView nativa com assets embutidos em `WebViewAssetLoader`, sem hospedagem web nem interface desktop) para registro pessoal de treinos de academia (cargas, repetições, exercícios de cardio/tempo, descanso, recordes pessoais e evolução gráfica).
+## 1. Propósito e Regras Inegociáveis
+1. **Mobile nativo 100% offline-first (Android e iOS):** construído em React Native + Expo CNG (`expo prebuild`) com TypeScript `strict: true`. Nenhuma dependência de backend ou conta.
+2. **Identidade e atualização in-place obrigatórias:** `android.package` e `ios.bundleIdentifier` devem permanecer **`com.sisifo.treino`**; `versionCode` segue fórmula monotônica SemVer (`major * 10000 + minor * 100 + patch`).
+3. **Preservação dos dados v1.x:** o módulo `LegacyWebViewMigratorModule.kt` + `src/core/legacy-migration.ts` migra automaticamente `IndexedDB` (`SisifoTreinoDB`) e `localStorage` da v1.x na 1ª abertura sem apagar os dados originais.
+4. **Visual e acessibilidade:** paleta monocromática Pedra/Grafite/Prata (`src/theme/tokens.ts`), **zero emojis na UI**, alvos de toque mínimos de `44px × 44px` (`TOUCH_TARGET`), inputs numéricos com `fontSize: 16`.
+5. **Compatibilidade multiplataforma:** APIs Android-only (`SisifoUpdater`, `SisifoLegacyMigrator`) devem estar sempre protegidas por `Platform.OS === 'android'` com fallback/no-op seguro no iOS.
+6. **Não commitar pastas geradas:** `/android/`, `/ios/`, `.expo/`, `dist/` e `coverage/` estão no `.gitignore`.
 
-Os arquivos `sw.js`, `manifest.webmanifest` e `scripts/dev-server.mjs` existem **apenas para preview e testes locais/CI**. O arquivo `dist/sisifo-treino-offline.html` é mantido apenas como **cópia extraível secundária de contingência**.
-
-## 2. Princípios Arquiteturais Inegociáveis
-1. **Vanilla Web puro:** HTML5 semântico, CSS moderno com Custom Properties e JavaScript ES Modules nativos. **Zero frameworks, zero dependências npm, zero requisições a CDNs/fontes externas.**
-2. **Offline-first e zero perda de dados:** persistência dupla em **IndexedDB** + espelho síncrono em **`localStorage`** (`src/core/storage.js`) com cofre local de auto-snapshots. Cada série concluída ou alterada é salva imediatamente, não apenas ao finalizar o treino.
-3. **UX exclusivamente mobile para uso com uma mão:** botões e controles com alvo mínimo de `44px × 44px`, navegação por barra inferior (`<app-bottom-nav>`), inputs numéricos com `font-size: 16px` e modais em formato *bottom sheet*. Não projete layouts para desktop.
-4. **Atualização sem perda de foco:** edições em inputs numéricos/notas no modo treino (`src/views/workout-view.js`) atualizam o estado e apenas os badges necessários no DOM, sem re-renderizar o container.
-5. **Segurança e acessibilidade:** todo texto dinâmico inserido em `innerHTML` **deve** passar por `esc()` (`src/utils/format.js`); toda ação destrutiva exige confirmação via `<app-modal>`.
-6. **Compatível com o APK Android offline (+ cópia extraível de contingência):** toda alteração em arquivos estáticos deve continuar compatível com `scripts/build.mjs`, `scripts/prepare-android.mjs` (que embute `dist/` em `android/app/src/main/assets/www/`) e a cópia secundária `dist/sisifo-treino-offline.html`.
-
-## 3. Mapa de Diretórios
+## 2. Estrutura de Diretórios
 ```text
-index.html                  -> Shell HTML semântico com Web Components
-manifest.webmanifest        -> Manifesto usado apenas em preview/testes locais
-sw.js                       -> Service Worker apenas para preview/testes locais (desativado no APK Android)
-version.json                -> Metadados da versão atual (atualizado no build)
-package.json                -> Scripts nativos Node (zero dependências)
-android/                    -> Projeto Android nativo (WebView + WebViewAssetLoader 100% offline)
-styles/
-  tokens.css                -> Tokens de cor, tipografia, raios e safe-area
-  base.css                  -> Reset, acessibilidade e layout base
-  components.css            -> Estilos dos componentes e views
+App.tsx                         -> Root, SafeAreaProvider, KeepAwake, init do store/updater
+app.config.ts                   -> Configuração dinâmica Expo (version, versionCode, plugins)
+index.ts                        -> Entrypoint registerRootComponent(App)
+assets/                         -> Ícones SVG/PNG do app
+plugins/
+  withSisifoAndroid.js          -> Config Plugin Expo (Manifest, FileProvider, webkit, MainApplication)
+  android-native/               -> ApkUpdater.java, SisifoUpdaterModule.kt, LegacyWebViewMigratorModule.kt, legacy-migrator.html
 src/
-  main.js                   -> Bootstrap, registro de Web Components e roteamento
-  core/                     -> Constantes, dados iniciais, storage e store Pub/Sub
-  utils/                    -> Funções puras (format, workout-math, feedback, pwa, id)
-  services/                 -> Regras de negócio (rest-timer, workout-session, backup)
-  components/               -> Web Components nativos (<app-*>) e modais isolados
-  views/                    -> Telas com ciclo de vida mount(container) -> cleanup()
+  types/models.ts               -> Tipos centrais TypeScript
+  theme/tokens.ts               -> Design tokens monocromáticos
+  core/                         -> constants, default-data, exercise-catalog (84), changelog-data, storage, legacy-migration, store
+  utils/                        -> id, format, catalog-query, workout-math, changelog, feedback, toast
+  services/                     -> rest-timer, workout-session, backup, onboarding-tour, app-updater
+  components/                   -> ui/, SVGs (BrandMarkSvg, MuscleMap, ExerciseDemo, LineChart), ExerciseCard, barras e OnboardingTour
+  components/modals/            -> 10 modais nativos (bottom sheets)
+  screens/                      -> 7 telas (Home, Workout, Plans, WorkoutExercises, History, Settings, Changelog)
+  navigation/AppNavigator.tsx   -> React Navigation (Bottom Tabs + Native Stack)
 scripts/
-  build.mjs                 -> Gera dist/ + HTML offline único
-  prepare-android.mjs       -> Copia dist/ e ícones para android/app/src/main/
-  build-offline.mjs         -> Empacotador zero-deps para arquivo único offline
-  check.mjs                 -> Valida sintaxe JS, JSONs, precache SW e zero URLs externas
-  dev-server.mjs            -> Servidor HTTP local em Node puro (apenas dev/CI)
-tests/                      -> Testes unitários nativos (node:test) e E2E
-docs/                       -> Documentação detalhada (ARCHITECTURE, DATA_MODEL, DEPLOY)
-.github/workflows/          -> Pipelines CI, Build APK Android e Release automática
+  check.mjs                     -> Valida scripts/plugins, ausência de emojis e URLs externas
+  release-notes.mjs             -> SemVer, CHANGELOG.md e sincronização de src/core/changelog-data.ts
+  generate-icons.mjs            -> Rasterização dos ícones PNG a partir de assets/icon.svg
+__tests__/                      -> Suíte Jest + @testing-library/react-native
 ```
 
-## 4. Onde Fazer Cada Tipo de Alteração
-- **Novo cálculo ou regra de negócio pura:** `src/utils/workout-math.js` (e adicione teste em `tests/`).
-- **Novo caso de uso de treino ativo:** `src/services/workout-session.js`.
-- **Novo dado persistido:** atualize `createDefaultState()` em `src/core/default-data.js`, `normalizeState()` em `src/core/store.js` e documente em `docs/DATA_MODEL.md`.
-- **Novo componente de UI reutilizável:** crie em `src/components/` como Custom Element (`<app-nome>`) em Light DOM e importe em `src/main.js`.
-- **Nova tela ou alteração em tela existente:** `src/views/<tela>-view.js` (sempre retornando função `cleanup` para remover listeners/timers).
-- **Novo arquivo JS/CSS criado:** adicione-o ao array `PRECACHE_ASSETS` em `sw.js` (o script `npm run lint:check` valida automaticamente).
-
-## 5. Comandos de Verificação Obrigatórios Antes de Commit
+## 3. Verificação Obrigatória Antes de Commit
 ```bash
-npm run lint:check       # Verifica sintaxe JS, JSONs, precache SW e ausência de URLs externas
-npm test                 # Executa testes unitários (node --test)
-npm run build            # Gera dist/ e dist/sisifo-treino-offline.html
-npm run android:prepare  # Prepara assets e ícones dentro de android/
+npm run lint:check       # Scripts, plugins, zero emojis, zero URLs externas em runtime
+npm run typecheck        # tsc --noEmit (strict: true)
+npm test                 # Jest + Testing Library
+npm run prebuild:android # Valida geração do projeto Android nativo
 ```
 
-## 6. Documentação Complementar
-- Arquitetura, fluxos e convenções: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
-- Modelo de dados e invariantes: [docs/DATA_MODEL.md](./docs/DATA_MODEL.md)
-- Build do APK Android e CI/CD: [docs/DEPLOY.md](./docs/DEPLOY.md)
+## 4. Documentação Complementar
+- Arquitetura: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- Modelo de dados: [docs/DATA_MODEL.md](./docs/DATA_MODEL.md)
+- Build APK, Releases e Migração v1→v2: [docs/DEPLOY.md](./docs/DEPLOY.md)

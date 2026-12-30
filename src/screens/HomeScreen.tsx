@@ -159,13 +159,13 @@ export function HomeScreen(): React.JSX.Element {
             </Text>
             <View style={styles.onboardingActions}>
               <Button
-                label="Fazer tour guiado"
+                title="Fazer tour guiado"
                 variant="primary"
                 size="sm"
                 onPress={() => startOnboardingTour()}
               />
               <Button
-                label="Dispensar"
+                title="Dispensar"
                 variant="ghost"
                 size="sm"
                 onPress={() => skipOnboardingTour()}
@@ -186,7 +186,7 @@ export function HomeScreen(): React.JSX.Element {
               {formatVolume(activeStats.totalVolume, activeSession.unit)}
             </Text>
             <Button
-              label="Continuar treino"
+              title="Continuar treino"
               variant="gold"
               block
               onPress={() => store.setUI({ tab: TABS.WORKOUT })}
@@ -224,7 +224,7 @@ export function HomeScreen(): React.JSX.Element {
               ) : null}
             </View>
             <Button
-              label={activeSession ? 'Iniciar novo treino de hoje' : 'Iniciar treino de hoje'}
+              title={activeSession ? 'Iniciar novo treino de hoje' : 'Iniciar treino de hoje'}
               variant="primary"
               block
               onPress={() => requestStartWorkout(primaryTodayWorkout)}
@@ -286,7 +286,7 @@ export function HomeScreen(): React.JSX.Element {
           <View style={styles.sectionLabelRow}>
             <Text style={styles.sectionLabelText}>Escolher outro treino</Text>
             <Button
-              label="Editar fichas"
+              title="Editar fichas"
               variant="ghost"
               size="sm"
               onPress={() => store.setUI({ tab: TABS.PLANS })}
@@ -296,8 +296,8 @@ export function HomeScreen(): React.JSX.Element {
           {workouts.length === 0 ? (
             <EmptyState
               title="Nenhum treino cadastrado"
-              description="Crie seu primeiro treino na aba Fichas para começar."
-              actionLabel="Ir para Fichas"
+              message="Crie seu primeiro treino na aba Fichas para começar."
+              actionTitle="Ir para Fichas"
               onAction={() => store.setUI({ tab: TABS.PLANS })}
             />
           ) : (
@@ -322,7 +322,7 @@ export function HomeScreen(): React.JSX.Element {
                       </Text>
                     </TouchableOpacity>
                     <Button
-                      label="Iniciar"
+                      title="Iniciar"
                       variant="secondary"
                       size="sm"
                       onPress={() => requestStartWorkout(w)}
@@ -340,7 +340,7 @@ export function HomeScreen(): React.JSX.Element {
 
           <View style={styles.emptyWorkoutBtnWrap}>
             <Button
-              label="+ Iniciar treino livre (vazio)"
+              title="+ Iniciar treino livre (vazio)"
               variant="secondary"
               size="sm"
               block

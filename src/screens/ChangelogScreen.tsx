@@ -224,7 +224,7 @@ export function ChangelogScreen({ navigation, onBack }: ChangelogScreenProps): R
                 : `${filtered.length} ${filtered.length === 1 ? 'release' : 'releases'} · ${totalItems} ${totalItems === 1 ? 'mudança' : 'mudanças'}`}
             </Text>
             <Button
-              label={allExpanded ? 'Recolher antigas' : 'Expandir todas'}
+              title={allExpanded ? 'Recolher antigas' : 'Expandir todas'}
               variant="ghost"
               size="sm"
               disabled={filtered.length <= 2 || hasActiveFilter}
@@ -240,7 +240,7 @@ export function ChangelogScreen({ navigation, onBack }: ChangelogScreenProps): R
               Tente outro termo de busca ou remova o filtro de categoria.
             </Text>
             <Button
-              label="Limpar filtros"
+              title="Limpar filtros"
               variant="secondary"
               size="sm"
               onPress={handleClearFilters}

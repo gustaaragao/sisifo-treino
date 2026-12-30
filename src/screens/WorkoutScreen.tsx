@@ -215,11 +215,11 @@ export function WorkoutScreen(): React.JSX.Element {
           <Card>
             <EmptyState
               title="Nenhum treino em andamento"
-              description="Suas séries são salvas automaticamente a cada marcação, sem risco de perder dados."
+              message="Suas séries são salvas automaticamente a cada marcação, sem risco de perder dados."
             />
             {todayWorkout ? (
               <Button
-                label={`Iniciar treino de hoje: ${todayWorkout.name}`}
+                title={`Iniciar treino de hoje: ${todayWorkout.name}`}
                 variant="primary"
                 block
                 onPress={() => handleStart(todayWorkout)}
@@ -227,7 +227,7 @@ export function WorkoutScreen(): React.JSX.Element {
               />
             ) : null}
             <Button
-              label="+ Iniciar treino livre (montar na hora)"
+              title="+ Iniciar treino livre (montar na hora)"
               variant="secondary"
               block
               onPress={handleStartEmpty}
@@ -361,13 +361,13 @@ export function WorkoutScreen(): React.JSX.Element {
           </View>
           <View style={styles.headerBtns}>
             <Button
-              label="Descartar"
+              title="Descartar"
               variant="danger"
               size="sm"
               onPress={() => setConfirmDiscardOpen(true)}
             />
             <Button
-              label="Finalizar"
+              title="Finalizar"
               variant="primary"
               size="sm"
               onPress={handleRequestFinish}
@@ -405,8 +405,8 @@ export function WorkoutScreen(): React.JSX.Element {
           <Card>
             <EmptyState
               title="Treino livre vazio"
-              description="Adicione exercícios da biblioteca ou crie um personalizado para começar."
-              actionLabel="+ Adicionar exercício"
+              message="Adicione exercícios da biblioteca ou crie um personalizado para começar."
+              actionTitle="+ Adicionar exercício"
               onAction={() => setPickerState({
                 visible: true,
                 replaceIndex: null,
@@ -428,21 +428,21 @@ export function WorkoutScreen(): React.JSX.Element {
               sessions={snap.state.sessions}
               currentSessionId={sess.id}
               exerciseLibrary={snap.state.exerciseLibrary}
-              onToggleExpand={(idx: number) => {
+              onToggleExpand={() => {
                 if (!store.state.activeSession) return;
                 store.state.activeSession.expandedIndex =
-                  store.state.activeSession.expandedIndex === idx ? -1 : idx;
+                  store.state.activeSession.expandedIndex === exIdx ? -1 : exIdx;
                 store.persist({ render: true });
               }}
-              onUpdateSetField={(i: number, sIdx: number, field: 'weight' | 'reps' | 'duration', val: number | string) => {
-                updateSetField(i, sIdx, field, val);
+              onUpdateSetField={(sIdx, field, val) => {
+                updateSetField(exIdx, sIdx, field, val);
               }}
-              onStepSetField={(i: number, sIdx: number, field: 'weight' | 'reps' | 'duration', delta: number) => {
+              onStepSetField={(sIdx, field, delta) => {
                 triggerHaptic('light');
-                stepSetField(i, sIdx, field, delta);
+                stepSetField(exIdx, sIdx, field, delta);
               }}
-              onToggleSetCompleted={(i: number, sIdx: number) => {
-                const res = toggleSetCompleted(i, sIdx);
+              onToggleSetCompleted={(sIdx) => {
+                const res = toggleSetCompleted(exIdx, sIdx);
                 if (!res) return;
                 if (res.gotPR) {
                   triggerHaptic('success');
@@ -454,24 +454,24 @@ export function WorkoutScreen(): React.JSX.Element {
                   }
                 }
               }}
-              onToggleStopwatch={(i: number, sIdx: number) => {
-                const running = toggleExerciseStopwatch(i, sIdx);
+              onToggleStopwatch={(sIdx) => {
+                const running = toggleExerciseStopwatch(exIdx, sIdx);
                 triggerHaptic('light');
                 if (running) showToast('Cronômetro iniciado.');
               }}
-              onAddSet={(i: number) => {
-                addSetToExercise(i);
+              onAddSet={() => {
+                addSetToExercise(exIdx);
                 showToast('Série adicionada.');
               }}
-              onRemoveSet={(i: number, sIdx: number) => {
-                if (removeSetFromExercise(i, sIdx)) {
+              onRemoveSet={(sIdx) => {
+                if (removeSetFromExercise(exIdx, sIdx)) {
                   showToast('Série removida.');
                 }
               }}
-              onPickSetType={(i: number, sIdx: number) => setSetTypeTarget({ exIdx: i, setIdx: sIdx })}
-              onPickSetRir={(i: number, sIdx: number) => setRirTarget({ exIdx: i, setIdx: sIdx })}
-              onGenerateWarmup={(i: number) => {
-                const res = insertWarmupSetsForExercise(i);
+              onPickSetType={(sIdx) => setSetTypeTarget({ exIdx, setIdx: sIdx })}
+              onPickSetRir={(sIdx) => setRirTarget({ exIdx, setIdx: sIdx })}
+              onGenerateWarmup={() => {
+                const res = insertWarmupSetsForExercise(exIdx);
                 if (res.added > 0) {
                   showToast(`${res.added} série(s) de aquecimento inserida(s).`);
                 } else if (res.reason === 'no-weight') {
@@ -480,37 +480,40 @@ export function WorkoutScreen(): React.JSX.Element {
                   showToast('Carga muito baixa para gerar aquecimento automático.', true);
                 }
               }}
-              onOpenPlateCalc={(i: number, weight: number) => {
-                setPlateCalcState({ visible: true, exIdx: i, initialWeight: weight });
+              onOpenPlateCalc={() => {
+                const refSet = ex.sets.find((s) => !s.completed && s.setType !== 'warmup')
+                  || ex.sets.find((s) => s.setType !== 'warmup')
+                  || ex.sets[0];
+                setPlateCalcState({ visible: true, exIdx, initialWeight: refSet?.weight || 0 });
               }}
-              onEditRest={(i: number) => openRestSheet(i)}
-              onManualRest={(i: number) => {
-                const target = sess.exercises[i];
+              onEditRest={() => openRestSheet(exIdx)}
+              onManualRest={() => {
+                const target = sess.exercises[exIdx];
                 if (!target) return;
                 restTimer.start(target.rest || settings.defaultRest || 90, `Descanso · ${target.name}`);
                 triggerHaptic('light');
               }}
-              onOpenGuide={(i: number) => {
-                const target = sess.exercises[i];
+              onOpenGuide={() => {
+                const target = sess.exercises[exIdx];
                 if (target) setDetailExercise(target);
               }}
-              onOpenMenu={(i: number) => setMenuExIdx(i)}
-              onEditPinnedNote={(i: number) => openPinnedNoteSheet(i)}
-              onApplyProgression={(i: number, payload: { weight?: number; reps?: number }) => {
-                const count = applyProgressionSuggestion(i, payload);
+              onOpenMenu={() => setMenuExIdx(exIdx)}
+              onEditPinnedNote={() => openPinnedNoteSheet(exIdx)}
+              onApplyProgression={(weight, reps) => {
+                const count = applyProgressionSuggestion(exIdx, { weight, reps });
                 if (count > 0) {
                   triggerHaptic('light');
                   showToast(`Sugestão aplicada em ${count} série(s) pendente(s)!`);
                 }
               }}
-              onUpdateNote={(i: number, text: string) => updateExerciseNote(i, text)}
+              onUpdateNote={(text) => updateExerciseNote(exIdx, text)}
             />
           ))
         )}
 
         <View style={styles.addFooterRow}>
           <Button
-            label="+ Adicionar exercício"
+            title="+ Adicionar exercício"
             variant="secondary"
             size="sm"
             style={styles.addFooterBtn}
@@ -522,7 +525,7 @@ export function WorkoutScreen(): React.JSX.Element {
             })}
           />
           <Button
-            label="+ Personalizado"
+            title="+ Personalizado"
             variant="ghost"
             size="sm"
             onPress={() => openQuickCustom(null)}
@@ -596,7 +599,7 @@ export function WorkoutScreen(): React.JSX.Element {
         {hasPendingAfter && setTypeTarget ? (
           <View style={styles.copyPendingWrap}>
             <Button
-              label="Copiar valores desta série para as pendentes"
+              title="Copiar valores desta série para as pendentes"
               variant="secondary"
               block
               onPress={() => {
@@ -645,7 +648,7 @@ export function WorkoutScreen(): React.JSX.Element {
         {currentRirVal !== null && rirTarget ? (
           <View style={styles.copyPendingWrap}>
             <Button
-              label="Limpar esforço"
+              title="Limpar esforço"
               variant="secondary"
               size="sm"
               block
@@ -679,7 +682,7 @@ export function WorkoutScreen(): React.JSX.Element {
         <View style={styles.sheetBtnRow}>
           {pinnedEx && store.getExercisePinnedNote(pinnedEx.name) ? (
             <Button
-              label="Remover"
+              title="Remover"
               variant="danger"
               size="sm"
               onPress={() => {
@@ -690,13 +693,13 @@ export function WorkoutScreen(): React.JSX.Element {
             />
           ) : null}
           <Button
-            label="Cancelar"
+            title="Cancelar"
             variant="secondary"
             size="sm"
             onPress={() => setPinnedNoteExIdx(null)}
           />
           <Button
-            label="Salvar nota"
+            title="Salvar nota"
             variant="primary"
             size="sm"
             onPress={() => {
@@ -755,13 +758,13 @@ export function WorkoutScreen(): React.JSX.Element {
         ) : null}
         <View style={styles.sheetBtnRow}>
           <Button
-            label="Cancelar"
+            title="Cancelar"
             variant="secondary"
             size="sm"
             onPress={() => setRestExIdx(null)}
           />
           <Button
-            label="Aplicar"
+            title="Aplicar"
             variant="primary"
             size="sm"
             onPress={() => {
@@ -902,13 +905,13 @@ export function WorkoutScreen(): React.JSX.Element {
         </Text>
         <View style={styles.sheetBtnRow}>
           <Button
-            label="Cancelar"
+            title="Cancelar"
             variant="secondary"
             size="sm"
             onPress={() => setFinishSheetOpen(false)}
           />
           <Button
-            label="Salvar treino"
+            title="Salvar treino"
             variant="primary"
             size="sm"
             onPress={() => handleConfirmFinish(syncPlanChecked)}
@@ -954,13 +957,13 @@ export function WorkoutScreen(): React.JSX.Element {
         </View>
         <View style={styles.sheetBtnRow}>
           <Button
-            label="Cancelar"
+            title="Cancelar"
             variant="secondary"
             size="sm"
             onPress={() => setQuickCustomOpen(false)}
           />
           <Button
-            label={quickCustomReplaceIdx !== null ? 'Substituir' : 'Adicionar'}
+            title={quickCustomReplaceIdx !== null ? 'Substituir' : 'Adicionar'}
             variant="primary"
             size="sm"
             onPress={() => {
@@ -993,8 +996,7 @@ export function WorkoutScreen(): React.JSX.Element {
       <ExercisePickerModal
         visible={pickerState.visible}
         title={pickerState.title}
-        initialMuscleFilter={pickerState.initialMuscleFilter}
-        excludeName={pickerState.excludeName}
+        initialMuscle={pickerState.initialMuscleFilter}
         onSelect={(chosen) => {
           const replaceIdx = pickerState.replaceIndex;
           setPickerState((p) => ({ ...p, visible: false }));
@@ -1025,7 +1027,9 @@ export function WorkoutScreen(): React.JSX.Element {
         visible={plateCalcState.visible}
         initialWeight={plateCalcState.initialWeight}
         unit={currentUnit}
-        onApply={(weight: number, applyAll = false) => {
+        exerciseName={plateCalcState.exIdx !== null ? sess.exercises[plateCalcState.exIdx]?.name : undefined}
+        equipment={plateCalcState.exIdx !== null ? sess.exercises[plateCalcState.exIdx]?.equipment : undefined}
+        onApply={(weight, { applyAll }) => {
           if (plateCalcState.exIdx !== null) {
             const count = applyWeightToExerciseSets(plateCalcState.exIdx, weight, { applyAll });
             if (count > 0) {

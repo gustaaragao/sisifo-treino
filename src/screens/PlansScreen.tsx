@@ -127,13 +127,13 @@ export function PlansScreen({
           </View>
           <View style={styles.headerActions}>
             <Button
-              label="Catálogo"
+              title="Catálogo"
               variant="secondary"
               size="sm"
               onPress={() => setCatalogOpen(true)}
             />
             <Button
-              label="+ Treino"
+              title="+ Treino"
               variant="primary"
               size="sm"
               onPress={() => setWorkoutModalState({ visible: true })}
@@ -170,19 +170,19 @@ export function PlansScreen({
 
           <View style={styles.planActionsRow}>
             <Button
-              label="Salvar como ficha"
+              title="Salvar como ficha"
               variant="secondary"
               size="sm"
               onPress={() => setPlanModalState({ visible: true, rename: false })}
             />
             <Button
-              label="Renomear"
+              title="Renomear"
               variant="secondary"
               size="sm"
               onPress={() => setPlanModalState({ visible: true, rename: true })}
             />
             <Button
-              label="Excluir ficha"
+              title="Excluir ficha"
               variant="danger"
               size="sm"
               disabled={plans.length <= 1}
@@ -200,8 +200,8 @@ export function PlansScreen({
           {workouts.length === 0 ? (
             <EmptyState
               title="Nenhum treino nesta ficha"
-              description="Crie um novo treino para começar a adicionar exercícios."
-              actionLabel="+ Criar treino"
+              message="Crie um novo treino para começar a adicionar exercícios."
+              actionTitle="+ Criar treino"
               onAction={() => setWorkoutModalState({ visible: true })}
             />
           ) : (
@@ -229,19 +229,19 @@ export function PlansScreen({
 
                     <View style={styles.workoutCardActions}>
                       <Button
-                        label="Exercícios"
+                        title="Exercícios"
                         variant="primary"
                         size="sm"
                         onPress={() => openExercises(w.id)}
                       />
                       <Button
-                        label="Editar"
+                        title="Editar"
                         variant="secondary"
                         size="sm"
                         onPress={() => setWorkoutModalState({ visible: true, workoutId: w.id })}
                       />
                       <Button
-                        label="Duplicar"
+                        title="Duplicar"
                         variant="secondary"
                         size="sm"
                         onPress={() => handleDuplicateWorkout(w)}
@@ -315,7 +315,7 @@ export function PlansScreen({
 
       <PlanFormModal
         visible={planModalState.visible}
-        rename={planModalState.rename}
+        isRename={planModalState.rename}
         onClose={() => setPlanModalState({ visible: false, rename: false })}
         onSaved={() => setPlanModalState({ visible: false, rename: false })}
       />
