@@ -15,20 +15,50 @@ import {
   formatNumber,
   formatTimeHM,
   formatVolume,
-  roundClean
+  roundClean,
+  toDateInputValue
 } from '../utils/format.js';
 import {
   computeMuscleVolume,
+  computePRBoard,
   computeSessionStats,
+  computeWeeklyStreak,
   computeWeeklySummary,
-  convertWeight
+  convertWeight,
+  estimateOneRepMax,
+  isWarmupSet
 } from '../utils/workout-math.js';
+
+const PROGRESS_RANGES = [
+  { id: '1m', label: '1M', days: 30 },
+  { id: '3m', label: '3M', days: 90 },
+  { id: '6m', label: '6M', days: 180 },
+  { id: '1y', label: '1A', days: 365 },
+  { id: 'all', label: 'Tudo', days: null }
+];
 
 function renderSessionsSubView(container) {
   const { sessions, settings } = store.state;
   const workouts = store.getWorkouts();
   const summary = computeWeeklySummary(sessions, workouts, settings.unit, store.ui.weekOffset);
+  const streak = computeWeeklyStreak(sessions, workouts);
   const rangeLabel = `${formatDateShort(summary.start.toISOString())} – ${formatDateShort(summary.end.toISOString())}`;
+
+  const searchQuery = (store.ui.historySearch || '').trim().toLowerCase();
+  const dateFilter = store.ui.historyDateFilter || '';
+
+  const filteredSessions = sessions.filter((s) => {
+    if (dateFilter) {
+      const dtKey = toDateInputValue(s.finishedAt || s.startedAt);
+      if (dtKey !== dateFilter) return false;
+    }
+    if (searchQuery) {
+      const nameMatch = (s.workoutName || '').toLowerCase().includes(searchQuery);
+      const exMatch = (s.exercises || []).some((ex) => (ex.name || '').toLowerCase().includes(searchQuery));
+      if (!nameMatch && !exMatch) return false;
+    }
+    return true;
+  });
 
   const sessionsHtml = sessions.length === 0
     ? `
@@ -39,7 +69,16 @@ function renderSessionsSubView(container) {
         <button type="button" class="btn btn-primary" data-hist-action="go-home">Ir para Hoje</button>
       </div>
     `
-    : sessions.map((s) => {
+    : (filteredSessions.length === 0
+      ? `
+        <div class="empty-state" style="padding:22px 10px;">
+          <span class="empty-state-icon">🔍</span>
+          <h3>Nenhuma sessão encontrada</h3>
+          <p>Limpe a busca ou o filtro de data para ver todo o histórico.</p>
+          <button type="button" class="btn btn-secondary btn-sm" data-hist-action="clear-filters">Limpar filtros</button>
+        </div>
+      `
+      : filteredSessions.map((s) => {
         const stats = computeSessionStats(s, settings.unit);
         return `
           <div class="workout-list-item" style="flex-direction:column;align-items:stretch;">
@@ -62,11 +101,30 @@ function renderSessionsSubView(container) {
             </div>
           </div>
         `;
-      }).join('');
+      }).join(''));
 
   return {
     html: `
       <section class="card">
+        <div class="section-label">
+          <span>Consistência e Streak</span>
+          <span class="text-xs text-muted">Meta: ${streak.weeklyTarget} treino(s)/sem</span>
+        </div>
+        <div class="stat-grid mb-3">
+          <div class="stat-box">
+            <span class="stat-label">Sequência atual</span>
+            <span class="stat-value tabular">🔥 ${streak.currentStreak} sem.</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Recorde seq.</span>
+            <span class="stat-value tabular">${streak.bestStreak} sem.</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Neste mês</span>
+            <span class="stat-value tabular">${streak.monthSessionsCount} treino(s)</span>
+          </div>
+        </div>
+
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
           <button type="button" class="btn-icon" data-hist-action="week-shift" data-delta="-1" aria-label="Semana anterior">←</button>
           <div style="text-align:center;">
@@ -94,9 +152,23 @@ function renderSessionsSubView(container) {
 
       <section class="card">
         <div class="section-label">
-          <span>Sessões passadas</span>
-          <span>${sessions.length} registro(s)</span>
+          <span>Calendário mensal</span>
+          ${dateFilter ? `<button type="button" class="btn btn-ghost btn-sm" data-hist-action="clear-date" style="min-height:36px;padding:4px 8px;">✕ ${esc(dateFilter)}</button>` : '<span class="text-xs text-muted">Toque em um dia para filtrar</span>'}
         </div>
+        <app-month-calendar id="history-month-cal"></app-month-calendar>
+      </section>
+
+      <section class="card">
+        <div class="section-label">
+          <span>Sessões passadas</span>
+          <span>${filteredSessions.length} de ${sessions.length}</span>
+        </div>
+        ${sessions.length > 0 ? `
+          <div class="field" style="margin-bottom:12px;">
+            <label for="history-search-input" class="sr-only">Buscar sessões por treino ou exercício</label>
+            <input id="history-search-input" type="search" class="input" placeholder="Buscar por treino ou exercício..." value="${esc(store.ui.historySearch || '')}" />
+          </div>
+        ` : ''}
         ${sessionsHtml}
       </section>
     `,
@@ -109,6 +181,20 @@ function renderSessionsSubView(container) {
           highlightToday: store.ui.weekOffset === 0
         };
       }
+      const cal = container.querySelector('#history-month-cal');
+      if (cal) {
+        cal.config = {
+          sessions,
+          monthOffset: store.ui.calendarMonthOffset || 0,
+          selectedDate: dateFilter,
+          onShiftMonth: (delta) => {
+            store.setUI({ calendarMonthOffset: Math.min(0, (store.ui.calendarMonthOffset || 0) + delta) });
+          },
+          onSelectDate: (dateKey) => {
+            store.setUI({ historyDateFilter: store.ui.historyDateFilter === dateKey ? '' : dateKey });
+          }
+        };
+      }
     }
   };
 }
@@ -119,7 +205,7 @@ function renderProgressSubView(container) {
 
   for (const sess of sessions) {
     for (const ex of sess.exercises || []) {
-      if ((ex.sets || []).some((st) => st.completed)) {
+      if ((ex.sets || []).some((st) => st.completed && !isWarmupSet(st))) {
         const key = (ex.name || '').trim().toLowerCase();
         if (key && !exNamesMap.has(key)) {
           exNamesMap.set(key, { name: ex.name.trim(), type: ex.type, durationUnit: ex.durationUnit });
@@ -136,7 +222,7 @@ function renderProgressSubView(container) {
           <div class="empty-state">
             <span class="empty-state-icon">📊</span>
             <h3>Sem dados para gráficos ainda</h3>
-            <p>Complete e salve pelo menos um treino para visualizar sua curva de carga e volume.</p>
+            <p>Complete e salve pelo menos um treino para visualizar sua curva de carga, 1RM estimado e volume.</p>
           </div>
         </section>
       `,
@@ -150,18 +236,25 @@ function renderProgressSubView(container) {
 
   const selectedMeta = available.find((e) => e.name === store.ui.selectedProgressExercise);
   const unit = settings.unit;
+  const formula = settings.oneRepMaxFormula || 'epley';
+  const activeRange = store.ui.progressRange || 'all';
+  const rangeDef = PROGRESS_RANGES.find((r) => r.id === activeRange) || PROGRESS_RANGES[4];
+  const cutoffMs = rangeDef.days ? Date.now() - rangeDef.days * 86400000 : 0;
+
   const targetKey = selectedMeta.name.toLowerCase();
   const points = [];
 
   [...sessions]
     .sort((a, b) => new Date(a.finishedAt || a.startedAt) - new Date(b.finishedAt || b.startedAt))
     .forEach((sess) => {
+      const dt = sess.finishedAt || sess.startedAt;
+      if (cutoffMs && new Date(dt).getTime() < cutoffMs) return;
+
       const ex = (sess.exercises || []).find((e) => (e.name || '').trim().toLowerCase() === targetKey);
       if (!ex) return;
-      const completed = (ex.sets || []).filter((st) => st.completed);
+      const completed = (ex.sets || []).filter((st) => st.completed && !isWarmupSet(st));
       if (!completed.length) return;
 
-      const dt = sess.finishedAt || sess.startedAt;
       const sessUnit = sess.unit || 'kg';
 
       if (ex.type === 'timed') {
@@ -171,16 +264,21 @@ function renderProgressSubView(container) {
           fullDate: formatDateFull(dt),
           maxMetric: Math.max(...durations),
           totalMetric: roundClean(durations.reduce((a, b) => a + b, 0)),
+          est1RM: 0,
+          isPR: completed.some((st) => st.prDuration),
           setsText: completed.map((st) => formatExerciseDuration(st.duration, ex.durationUnit)).join(', ')
         });
       } else {
         const weights = completed.map((st) => convertWeight(st.weight, sessUnit, unit));
         const vol = completed.reduce((acc, st, i) => acc + weights[i] * (Number(st.reps) || 0), 0);
+        const est1RM = Math.max(0, ...completed.map((st, i) => estimateOneRepMax(weights[i], st.reps, formula)));
         points.push({
           label: formatDateShort(dt),
           fullDate: formatDateFull(dt),
           maxMetric: Math.max(...weights),
           totalMetric: Math.round(vol),
+          est1RM,
+          isPR: completed.some((st) => st.prWeight || st.prReps || st.pr1RM),
           setsText: completed.map((st, i) => (weights[i] > 0 ? `${formatNumber(weights[i])} ${unit} × ${st.reps}` : `${st.reps} reps`)).join(', ')
         });
       }
@@ -190,6 +288,7 @@ function renderProgressSubView(container) {
   const durUnit = selectedMeta.durationUnit || 's';
   const bestMax = points.length ? Math.max(...points.map((p) => p.maxMetric)) : 0;
   const bestTotal = points.length ? Math.max(...points.map((p) => p.totalMetric)) : 0;
+  const best1RM = points.length ? Math.max(...points.map((p) => p.est1RM || 0)) : 0;
 
   const grouped = new Map();
   for (const item of available) {
@@ -215,6 +314,15 @@ function renderProgressSubView(container) {
             `).join('')}
           </select>
         </div>
+
+        <div class="filter-chips-row" role="group" aria-label="Janela de tempo do gráfico">
+          ${PROGRESS_RANGES.map((r) => `
+            <button type="button" class="filter-chip ${activeRange === r.id ? 'active' : ''}" data-hist-action="progress-range" data-val="${r.id}">
+              ${esc(r.label)}
+            </button>
+          `).join('')}
+        </div>
+
         <button type="button" class="btn btn-secondary btn-sm btn-block" data-hist-action="exercise-guide" data-name="${esc(selectedMeta.name)}">
           ⓘ Ver guia visual, mapa muscular e instruções
         </button>
@@ -226,38 +334,52 @@ function renderProgressSubView(container) {
           <span class="stat-value tabular" style="color:var(--gold);">🏆 ${formatNumber(bestMax, 1)} ${esc(isTimed ? durUnit : unit)}</span>
         </div>
         <div class="stat-box">
-          <span class="stat-label">${isTimed ? 'Maior total' : 'Maior volume'}</span>
-          <span class="stat-value tabular">${isTimed ? `${formatNumber(bestTotal, 1)} ${esc(durUnit)}` : esc(formatVolume(bestTotal, unit))}</span>
+          <span class="stat-label">${isTimed ? 'Maior total' : `1RM (${formula === 'brzycki' ? 'Brzycki' : 'Epley'})`}</span>
+          <span class="stat-value tabular">${isTimed ? `${formatNumber(bestTotal, 1)} ${esc(durUnit)}` : (best1RM > 0 ? `${formatNumber(best1RM, 1)} ${esc(unit)}` : '—')}</span>
         </div>
         <div class="stat-box">
-          <span class="stat-label">Sessões</span>
-          <span class="stat-value tabular">${points.length}</span>
+          <span class="stat-label">${isTimed ? 'Sessões' : 'Maior volume'}</span>
+          <span class="stat-value tabular">${isTimed ? points.length : esc(formatVolume(bestTotal, unit))}</span>
         </div>
       </div>
 
+      ${!isTimed && best1RM > 0 ? '<app-line-chart id="chart-1rm-metric"></app-line-chart>' : ''}
       <app-line-chart id="chart-max-metric"></app-line-chart>
       <app-line-chart id="chart-total-metric"></app-line-chart>
 
       <section class="card">
-        <div class="section-label"><span>Histórico deste exercício</span></div>
-        ${[...points].reverse().map((p) => `
+        <div class="section-label">
+          <span>Histórico deste exercício</span>
+          <span>${points.length} sessão(ões)</span>
+        </div>
+        ${points.length === 0 ? '<div class="text-sm text-muted">Nenhuma sessão dentro da janela selecionada.</div>' : [...points].reverse().map((p) => `
           <div class="workout-list-item">
             <div class="workout-list-info">
-              <div class="workout-list-title">${esc(p.fullDate)}</div>
+              <div class="workout-list-title">${esc(p.fullDate)}${p.isPR ? ' 🏆' : ''}</div>
               <div class="workout-list-meta">${esc(p.setsText)}</div>
             </div>
-            <span class="badge badge-primary tabular">${isTimed ? `${formatNumber(p.maxMetric, 1)} ${esc(durUnit)}` : esc(formatVolume(p.totalMetric, unit))}</span>
+            <span class="badge badge-primary tabular">${isTimed ? `${formatNumber(p.maxMetric, 1)} ${esc(durUnit)}` : (p.est1RM > 0 ? `1RM ${formatNumber(p.est1RM, 1)}` : esc(formatVolume(p.totalMetric, unit)))}</span>
           </div>
         `).join('')}
       </section>
     `,
     afterMount() {
+      const ormChart = container.querySelector('#chart-1rm-metric');
       const maxChart = container.querySelector('#chart-max-metric');
       const volChart = container.querySelector('#chart-total-metric');
+      if (ormChart && !isTimed && best1RM > 0) {
+        ormChart.config = {
+          title: `1RM estimado (${unit})`,
+          points: points.map((p) => ({ label: p.label, fullDate: p.fullDate, value: p.est1RM, isPR: p.isPR })),
+          color: '#fafafa',
+          unit,
+          chartId: 'orm'
+        };
+      }
       if (maxChart) {
         maxChart.config = {
           title: isTimed ? `Maior duração (${durUnit})` : `Maior carga (${unit})`,
-          points: points.map((p) => ({ label: p.label, fullDate: p.fullDate, value: p.maxMetric })),
+          points: points.map((p) => ({ label: p.label, fullDate: p.fullDate, value: p.maxMetric, isPR: p.isPR })),
           color: '#e4e4e7',
           unit: isTimed ? durUnit : unit,
           chartId: 'max'
@@ -423,30 +545,138 @@ function renderMusclesSubView(container) {
   };
 }
 
+function renderRecordsSubView() {
+  const { sessions, settings, exerciseLibrary } = store.state;
+  const unit = settings.unit;
+  const formula = settings.oneRepMaxFormula || 'epley';
+  const board = computePRBoard(sessions, {
+    displayUnit: unit,
+    formula,
+    resolveMeta: (ex) => resolveExerciseMetadata(ex, exerciseLibrary)
+  });
+
+  if (!board.length) {
+    return {
+      html: `
+        <section class="card">
+          <div class="empty-state">
+            <span class="empty-state-icon">🏆</span>
+            <h3>Quadro de recordes vazio</h3>
+            <p>Finalize treinos para montar automaticamente seu painel de recordes pessoais (PRs e Rep Maxes).</p>
+          </div>
+        </section>
+      `,
+      afterMount() {}
+    };
+  }
+
+  const muscleIds = Array.from(new Set(board.map((r) => r.primaryMuscle).filter(Boolean)))
+    .sort((a, b) => getMuscleLabel(a).localeCompare(getMuscleLabel(b), 'pt-BR'));
+  const activeFilter = store.ui.prMuscleFilter || 'all';
+  const visible = activeFilter === 'all'
+    ? board
+    : board.filter((r) => r.primaryMuscle === activeFilter);
+
+  return {
+    html: `
+      <section class="card">
+        <div class="section-label">
+          <span>Quadro de Recordes (PRs)</span>
+          <span class="badge badge-gold tabular">🏆 ${visible.length} exercício(s)</span>
+        </div>
+        <div class="filter-chips-row" role="group" aria-label="Filtrar recordes por músculo">
+          <button type="button" class="filter-chip ${activeFilter === 'all' ? 'active' : ''}" data-hist-action="pr-muscle" data-val="all">Todos</button>
+          ${muscleIds.map((m) => `
+            <button type="button" class="filter-chip ${activeFilter === m ? 'active' : ''}" data-hist-action="pr-muscle" data-val="${esc(m)}">
+              ${esc(getMuscleLabel(m))}
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="pr-board-list">
+          ${visible.map((rec) => {
+            const rmEntries = Object.entries(rec.repMaxes || {});
+            return `
+              <div class="pr-board-item">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+                  <div style="min-width:0;">
+                    <div style="font-weight:800;font-size:0.96rem;">${esc(rec.name)}</div>
+                    <div class="text-xs text-muted">${rec.primaryMuscle ? `${esc(getMuscleLabel(rec.primaryMuscle))} · ` : ''}${rec.sessionsCount} sessão(ões)</div>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" data-hist-action="jump-progress" data-name="${esc(rec.name)}">
+                    📈 Gráfico
+                  </button>
+                </div>
+
+                ${rec.type === 'timed' ? `
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                    <span class="badge badge-gold tabular">🏆 Melhor tempo: ${formatNumber(rec.bestDuration, 1)} ${esc(rec.durationUnit)}</span>
+                    ${rec.bestDurationDate ? `<span class="badge">${esc(formatDateShort(rec.bestDurationDate))}</span>` : ''}
+                  </div>
+                ` : `
+                  <div class="stat-grid mb-2">
+                    <div class="stat-box">
+                      <span class="stat-label">Maior carga</span>
+                      <span class="stat-value tabular" style="font-size:0.95rem;">${formatNumber(rec.bestWeight, 1)} ${esc(unit)}</span>
+                      <span class="text-xs text-muted">${rec.bestWeightReps} reps${rec.bestWeightDate ? ` · ${esc(formatDateShort(rec.bestWeightDate))}` : ''}</span>
+                    </div>
+                    <div class="stat-box">
+                      <span class="stat-label">Melhor 1RM</span>
+                      <span class="stat-value tabular" style="font-size:0.95rem;color:var(--gold);">${rec.best1RM > 0 ? `${formatNumber(rec.best1RM, 1)} ${esc(unit)}` : '—'}</span>
+                      <span class="text-xs text-muted">${rec.best1RMDate ? esc(formatDateShort(rec.best1RMDate)) : ''}</span>
+                    </div>
+                    <div class="stat-box">
+                      <span class="stat-label">Melhor vol.</span>
+                      <span class="stat-value tabular" style="font-size:0.95rem;">${esc(formatVolume(rec.bestVolume, unit))}</span>
+                      <span class="text-xs text-muted">${rec.bestVolumeDate ? esc(formatDateShort(rec.bestVolumeDate)) : ''}</span>
+                    </div>
+                  </div>
+                  ${rmEntries.length > 0 ? `
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                      ${rmEntries.map(([rm, w]) => `
+                        <span class="badge tabular">${esc(rm)}RM: ${formatNumber(w, 1)} ${esc(unit)}</span>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                `}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </section>
+    `,
+    afterMount() {}
+  };
+}
+
 export function mountHistoryView(container) {
   const activeSub = store.ui.historySubTab || 'sessions';
   let sub;
   if (activeSub === 'muscles') sub = renderMusclesSubView(container);
   else if (activeSub === 'progress') sub = renderProgressSubView(container);
+  else if (activeSub === 'records') sub = renderRecordsSubView();
   else sub = renderSessionsSubView(container);
 
   container.innerHTML = `
     <header class="page-header">
       <div>
         <h1 class="page-title">Histórico e Evolução</h1>
-        <p class="page-subtitle">Consistência, volume muscular e progressão</p>
+        <p class="page-subtitle">Consistência, volume muscular, 1RM e recordes</p>
       </div>
     </header>
 
-    <div class="segmented" role="tablist">
-      <button type="button" class="segmented-btn ${activeSub === 'sessions' ? 'active' : ''}" data-hist-action="subtab" data-sub="sessions" role="tab" aria-selected="${activeSub === 'sessions'}">
+    <div class="filter-chips-row history-subtabs" role="tablist" aria-label="Seções de histórico e evolução">
+      <button type="button" class="filter-chip ${activeSub === 'sessions' ? 'active' : ''}" data-hist-action="subtab" data-sub="sessions" role="tab" aria-selected="${activeSub === 'sessions'}">
         Sessões (${store.state.sessions.length})
       </button>
-      <button type="button" class="segmented-btn ${activeSub === 'muscles' ? 'active' : ''}" data-hist-action="subtab" data-sub="muscles" role="tab" aria-selected="${activeSub === 'muscles'}">
+      <button type="button" class="filter-chip ${activeSub === 'muscles' ? 'active' : ''}" data-hist-action="subtab" data-sub="muscles" role="tab" aria-selected="${activeSub === 'muscles'}">
         Músculos
       </button>
-      <button type="button" class="segmented-btn ${activeSub === 'progress' ? 'active' : ''}" data-hist-action="subtab" data-sub="progress" role="tab" aria-selected="${activeSub === 'progress'}">
+      <button type="button" class="filter-chip ${activeSub === 'progress' ? 'active' : ''}" data-hist-action="subtab" data-sub="progress" role="tab" aria-selected="${activeSub === 'progress'}">
         Progresso
+      </button>
+      <button type="button" class="filter-chip ${activeSub === 'records' ? 'active' : ''}" data-hist-action="subtab" data-sub="records" role="tab" aria-selected="${activeSub === 'records'}">
+        🏆 Recordes
       </button>
     </div>
 
@@ -469,6 +699,16 @@ export function mountHistoryView(container) {
     } else if (act === 'select-muscle') {
       const m = btn.dataset.muscle;
       store.setUI({ selectedMuscleId: store.ui.selectedMuscleId === m ? '' : m });
+    } else if (act === 'progress-range') {
+      store.setUI({ progressRange: btn.dataset.val });
+    } else if (act === 'pr-muscle') {
+      store.setUI({ prMuscleFilter: btn.dataset.val });
+    } else if (act === 'jump-progress') {
+      store.setUI({ historySubTab: 'progress', selectedProgressExercise: btn.dataset.name });
+    } else if (act === 'clear-date') {
+      store.setUI({ historyDateFilter: '' });
+    } else if (act === 'clear-filters') {
+      store.setUI({ historySearch: '', historyDateFilter: '' });
     } else if (act === 'week-shift') {
       store.setUI({ weekOffset: Math.min(0, store.ui.weekOffset + Number(btn.dataset.delta)) });
     } else if (act === 'go-home') {
@@ -502,10 +742,34 @@ export function mountHistoryView(container) {
     }
   };
 
+  let searchTimer = null;
+  const onInput = (e) => {
+    if (e.target.id === 'history-search-input') {
+      store.ui.historySearch = e.target.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        const val = store.ui.historySearch;
+        const selStart = e.target.selectionStart;
+        store.notify('ui');
+        const nextInp = container.querySelector('#history-search-input');
+        if (nextInp) {
+          nextInp.focus();
+          if (typeof selStart === 'number') {
+            nextInp.setSelectionRange(selStart, selStart);
+          }
+          nextInp.value = val;
+        }
+      }, 180);
+    }
+  };
+
   container.addEventListener('click', onClick);
   container.addEventListener('change', onChange);
+  container.addEventListener('input', onInput);
   return () => {
+    clearTimeout(searchTimer);
     container.removeEventListener('click', onClick);
     container.removeEventListener('change', onChange);
+    container.removeEventListener('input', onInput);
   };
 }

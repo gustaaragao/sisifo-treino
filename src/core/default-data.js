@@ -179,6 +179,7 @@ export function createDefaultState() {
       weightStep: 2.5,
       defaultRest: 90,
       effortScale: 'rir',
+      oneRepMaxFormula: 'epley',
       soundEnabled: true,
       vibrationEnabled: true,
       lastBackupAt: null

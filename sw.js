@@ -34,6 +34,7 @@ const PRECACHE_ASSETS = [
   './src/components/modal-dialog.js',
   './src/components/update-banner.js',
   './src/components/week-strip.js',
+  './src/components/month-calendar.js',
   './src/components/line-chart.js',
   './src/components/muscle-map.js',
   './src/components/exercise-demo.js',

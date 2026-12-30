@@ -2,7 +2,8 @@ import { esc, formatNumber } from '../utils/format.js';
 
 /**
  * Web Component <app-line-chart>
- * Gráfico de linha em SVG puro (zero bibliotecas externas) com tooltip interativo por ponto.
+ * Gráfico de linha em SVG puro (zero bibliotecas externas) com tooltip interativo,
+ * destaque de ponto selecionado, linha guia vertical e variação percentual no período.
  */
 export class LineChartElement extends HTMLElement {
   connectedCallback() {
@@ -11,14 +12,37 @@ export class LineChartElement extends HTMLElement {
       if (!pt) return;
       const tipEl = this.querySelector('.chart-tooltip');
       if (tipEl) tipEl.textContent = pt.dataset.tip;
+      this.querySelectorAll('.chart-point').forEach((el) => {
+        el.classList.toggle('is-active', el === pt);
+      });
+      const guide = this.querySelector('.chart-guide-line');
+      if (guide && pt.dataset.cx) {
+        guide.setAttribute('x1', pt.dataset.cx);
+        guide.setAttribute('x2', pt.dataset.cx);
+        guide.setAttribute('opacity', '0.6');
+      }
     });
   }
 
   set config({ title = '', points = [], color = '#d4d4d8', unit = 'kg', chartId = 'chart' }) {
+    let deltaBadge = '';
+    if (points.length >= 2) {
+      const first = Number(points[0].value) || 0;
+      const last = Number(points[points.length - 1].value) || 0;
+      if (first > 0) {
+        const pct = Math.round(((last - first) / first) * 1000) / 10;
+        const sign = pct > 0 ? '+' : '';
+        deltaBadge = `<span class="badge ${pct > 0 ? 'badge-primary' : ''} tabular" style="padding:2px 8px;font-size:0.72rem;">${sign}${formatNumber(pct, 1)}%</span>`;
+      }
+    }
+
     this.innerHTML = `
       <section class="chart-card">
         <div class="chart-header">
-          <h2 class="chart-title">${esc(title)}</h2>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <h2 class="chart-title">${esc(title)}</h2>
+            ${deltaBadge}
+          </div>
           <div class="chart-tooltip tabular">Toque nos pontos</div>
         </div>
         ${this.buildSVG(points, { color, unit, id: chartId })}
@@ -96,9 +120,10 @@ export class LineChartElement extends HTMLElement {
     }).join('');
 
     const circles = coords.map((c) => `
-      <g class="chart-point" data-tip="${esc(`${c.fullDate}: ${formatNumber(c.value, 1)} ${unit}`)}" style="cursor:pointer;">
+      <g class="chart-point ${c.isPR ? 'is-pr' : ''}" data-cx="${c.x.toFixed(1)}" data-tip="${esc(`${c.fullDate}: ${formatNumber(c.value, 1)} ${unit}${c.isPR ? ' 🏆' : ''}`)}" style="cursor:pointer;">
         <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="16" fill="transparent" />
-        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5" fill="#0a0a0b" stroke="${color}" stroke-width="3" />
+        <circle class="chart-dot-halo" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="9" fill="none" stroke="${color}" stroke-width="1.5" opacity="0" />
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${c.isPR ? '6' : '5'}" fill="${c.isPR ? color : '#0a0a0b'}" stroke="${color}" stroke-width="3" />
       </g>
     `).join('');
 
@@ -111,6 +136,7 @@ export class LineChartElement extends HTMLElement {
           </linearGradient>
         </defs>
         ${gridLines}
+        <line class="chart-guide-line" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + innerH}" stroke="#71717a" stroke-dasharray="3 3" stroke-width="1.2" opacity="0" />
         ${pathHtml}
         ${xLabels}
         ${circles}

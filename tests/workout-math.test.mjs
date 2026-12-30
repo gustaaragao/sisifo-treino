@@ -6,16 +6,21 @@ import { parseBackupJSON } from '../src/services/backup.js';
 import { esc, formatClock, formatVolume } from '../src/utils/format.js';
 import {
   calculatePlatesPerSide,
+  compareWithPreviousSession,
   computeMuscleVolume,
+  computePRBoard,
   computeProgressionTarget,
   computeSessionStats,
+  computeWeeklyStreak,
   computeWeeklySummary,
   convertWeight,
+  estimateOneRepMax,
   evaluateSetPR,
   formatEffortLabel,
   generateWarmupSets,
   getLastExerciseHistory,
-  parseRepsTargetRange
+  parseRepsTargetRange,
+  recalculateSessionPRs
 } from '../src/utils/workout-math.js';
 
 test('createDefaultState carrega plano PPL + Upper/Lower com 5 treinos (Seg-Qua, Sex-Sab), 56 séries e biblioteca preenchida', () => {
@@ -284,4 +289,62 @@ test('computeMuscleVolume contabiliza séries efetivas (1x/0.5x), diretas e excl
   });
   assert.equal(dir.scoreMap.chest, 2);
   assert.equal(dir.scoreMap.triceps, undefined);
+});
+
+test('estimateOneRepMax suporta Epley e Brzycki e evaluateSetPR detecta pr1RM', () => {
+  assert.equal(estimateOneRepMax(100, 10, 'epley'), 133.33);
+  assert.equal(estimateOneRepMax(100, 10, 'brzycki'), 133.33);
+  assert.equal(estimateOneRepMax(100, 5, 'brzycki'), 112.5);
+  assert.equal(estimateOneRepMax(100, 1, 'brzycki'), 100);
+
+  const prev = {
+    id: 's_prev',
+    unit: 'kg',
+    finishedAt: '2026-12-01T10:00:00.000Z',
+    exercises: [{
+      name: 'Supino reto',
+      type: 'strength',
+      sets: [{ weight: 80, reps: 6, completed: true }] // e1RM = 96
+    }]
+  };
+
+  // 77.5 kg x 10 -> e1RM = 103.33 (> 96) sem bater maior carga (77.5 < 80)
+  const pr = evaluateSetPR([prev], { name: 'Supino reto', type: 'strength' }, { weight: 77.5, reps: 10, completed: true }, 'kg');
+  assert.equal(pr.prWeight, false);
+  assert.equal(pr.pr1RM, true);
+});
+
+test('computeWeeklyStreak, computePRBoard, compareWithPreviousSession e recalculateSessionPRs funcionam', () => {
+  const workouts = [{ id: 'w1', name: 'Push', days: [1, 3] }]; // meta = 2 treinos/semana
+  const refDate = new Date(2026, 11, 16, 12, 0, 0); // Quarta 16/12/2026
+  const sessions = [
+    // Semana -2 (01/12 e 03/12): 2 treinos (bateu meta)
+    { id: 's1', workoutId: 'w1', workoutName: 'Push', unit: 'kg', durationSeconds: 2400, finishedAt: new Date(2026, 11, 1, 18, 0).toISOString(), exercises: [{ name: 'Supino reto', type: 'strength', primaryMuscle: 'chest', sets: [{ weight: 70, reps: 10, completed: true }] }] },
+    { id: 's2', workoutId: 'w1', workoutName: 'Push', unit: 'kg', durationSeconds: 2500, finishedAt: new Date(2026, 11, 3, 18, 0).toISOString(), exercises: [{ name: 'Supino reto', type: 'strength', primaryMuscle: 'chest', sets: [{ weight: 75, reps: 8, completed: true }] }] },
+    // Semana -1 (08/12 e 10/12): 2 treinos (bateu meta)
+    { id: 's3', workoutId: 'w1', workoutName: 'Push', unit: 'kg', durationSeconds: 2600, finishedAt: new Date(2026, 11, 8, 18, 0).toISOString(), exercises: [{ name: 'Supino reto', type: 'strength', primaryMuscle: 'chest', sets: [{ weight: 80, reps: 5, completed: true }] }] },
+    { id: 's4', workoutId: 'w1', workoutName: 'Push', unit: 'kg', durationSeconds: 2700, finishedAt: new Date(2026, 11, 10, 18, 0).toISOString(), exercises: [{ name: 'Supino reto', type: 'strength', primaryMuscle: 'chest', sets: [{ weight: 80, reps: 8, completed: true }] }] }
+  ];
+
+  const streak = computeWeeklyStreak(sessions, workouts, refDate);
+  assert.equal(streak.weeklyTarget, 2);
+  assert.equal(streak.currentStreak, 2);
+  assert.equal(streak.bestStreak, 2);
+  assert.equal(streak.monthSessionsCount, 4);
+
+  const board = computePRBoard(sessions, { displayUnit: 'kg' });
+  assert.equal(board.length, 1);
+  assert.equal(board[0].bestWeight, 80);
+  assert.equal(board[0].repMaxes[5], 80);
+  assert.equal(board[0].repMaxes[8], 80);
+  assert.equal(board[0].repMaxes[10], 70);
+
+  const comp = compareWithPreviousSession(sessions, sessions[3], 'kg');
+  assert.equal(comp.previousSessionId, 's3');
+  assert.equal(comp.volumeDelta, 80 * 8 - 80 * 5);
+
+  // Recalcular PRs de s4 contra s1..s3
+  const recalc = recalculateSessionPRs(sessions, sessions[3]);
+  assert.equal(recalc.prCount, 1);
+  assert.equal(sessions[3].exercises[0].sets[0].prReps, true);
 });

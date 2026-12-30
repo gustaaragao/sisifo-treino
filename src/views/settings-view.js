@@ -267,6 +267,14 @@ export function mountSettingsView(container) {
         </div>
       </div>
 
+      <div class="field">
+        <label>Fórmula de 1RM estimado</label>
+        <div class="segmented" style="margin-bottom:0;">
+          <button type="button" class="segmented-btn ${(s.oneRepMaxFormula || 'epley') === 'epley' ? 'active' : ''}" data-set-action="orm-formula" data-val="epley">Epley (Padrão)</button>
+          <button type="button" class="segmented-btn ${s.oneRepMaxFormula === 'brzycki' ? 'active' : ''}" data-set-action="orm-formula" data-val="brzycki">Brzycki</button>
+        </div>
+      </div>
+
       <div class="field" style="margin-bottom:0;">
         <label for="default-rest-input">Descanso padrão (segundos)</label>
         <div style="display:flex;gap:8px;align-items:center;">
@@ -450,6 +458,10 @@ export function mountSettingsView(container) {
       store.state.settings.effortScale = btn.dataset.val;
       const labels = { rir: 'RIR (Reps na reserva)', rpe: 'RPE (Esforço percebido)', off: 'Desativado' };
       showToast(`Escala de esforço: ${labels[btn.dataset.val] || btn.dataset.val}.`);
+      store.persist({ render: true });
+    } else if (act === 'orm-formula') {
+      store.state.settings.oneRepMaxFormula = btn.dataset.val === 'brzycki' ? 'brzycki' : 'epley';
+      showToast(`Fórmula de 1RM: ${btn.dataset.val === 'brzycki' ? 'Brzycki' : 'Epley'}.`);
       store.persist({ render: true });
     } else if (act === 'preset-rest') {
       store.state.settings.defaultRest = Number(btn.dataset.val);

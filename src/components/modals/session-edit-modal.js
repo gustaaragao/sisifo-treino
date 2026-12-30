@@ -1,6 +1,6 @@
 import { store } from '../../core/store.js';
 import { esc, toDateInputValue } from '../../utils/format.js';
-import { computeSessionStats } from '../../utils/workout-math.js';
+import { recalculateSessionPRs } from '../../utils/workout-math.js';
 import { getModal } from '../modal-dialog.js';
 import { showToast } from '../toast-stack.js';
 
@@ -30,6 +30,10 @@ export function openSessionEditModal(sessionId) {
           <label for="es-dur">Duração (minutos)</label>
           <input id="es-dur" type="number" inputmode="numeric" min="1" class="input tabular" required value="${Math.max(1, Math.round((sess.durationSeconds || 60) / 60))}" />
         </div>
+      </div>
+      <div class="field">
+        <label for="es-notes">Observações da sessão</label>
+        <textarea id="es-notes" class="textarea" style="min-height:56px;" placeholder="Ex.: dormi bem, treino intenso...">${esc(sess.notes || '')}</textarea>
       </div>
       <div class="divider"></div>
       <div class="section-label"><span>Séries registradas (${esc(sessUnit)})</span></div>
@@ -72,6 +76,7 @@ export function openSessionEditModal(sessionId) {
 
         const mins = Math.max(1, Number(sheet.querySelector('#es-dur').value) || 1);
         sess.durationSeconds = mins * 60;
+        sess.notes = (sheet.querySelector('#es-notes')?.value || '').trim();
 
         sheet.querySelectorAll('[data-es-field]').forEach((el) => {
           const exIdx = Number(el.dataset.esEx);
@@ -83,14 +88,12 @@ export function openSessionEditModal(sessionId) {
           else st[field] = Math.max(0, Number(el.value) || 0);
         });
 
-        const recalculated = computeSessionStats(sess, sess.unit);
-        sess.totalVolume = recalculated.totalVolume;
-        sess.completedSets = recalculated.completedSets;
-        sess.totalSets = recalculated.totalSets;
-        sess.prCount = recalculated.prCount;
+        recalculateSessionPRs(store.state.sessions, sess, {
+          formula: store.state.settings.oneRepMaxFormula || 'epley'
+        });
 
         store.state.sessions.sort((a, b) => new Date(b.finishedAt || b.startedAt) - new Date(a.finishedAt || a.startedAt));
-        showToast('Sessão atualizada!');
+        showToast('Sessão e recordes atualizados!');
         modal.close();
         store.persist({ render: true });
       });

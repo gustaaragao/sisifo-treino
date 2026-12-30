@@ -2,6 +2,7 @@ import './components/bottom-nav.js';
 import './components/exercise-demo.js';
 import './components/line-chart.js';
 import './components/modal-dialog.js';
+import './components/month-calendar.js';
 import './components/muscle-map.js';
 import './components/rest-timer-bar.js';
 import './components/toast-stack.js';

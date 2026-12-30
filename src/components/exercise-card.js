@@ -17,6 +17,7 @@ export function renderPRBadges(setObj) {
   return [
     setObj.prWeight ? '<span class="badge badge-gold">🏆 PR Carga</span>' : '',
     setObj.prReps ? '<span class="badge badge-gold">🏆 PR Reps</span>' : '',
+    setObj.pr1RM && !setObj.prWeight ? '<span class="badge badge-gold">🏆 PR 1RM</span>' : '',
     setObj.prDuration ? '<span class="badge badge-gold">🏆 PR Tempo</span>' : ''
   ].filter(Boolean).join('');
 }

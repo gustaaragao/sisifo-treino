@@ -20,13 +20,18 @@ export function durationToSeconds(val, unit) {
   return unit === 'min' ? num * 60 : num;
 }
 
-export function estimateOneRepMax(weight, reps) {
+export function estimateOneRepMax(weight, reps, formula = 'epley') {
   const w = Number(weight) || 0;
   const r = Number(reps) || 0;
   if (w <= 0 || r <= 0) return 0;
   if (r === 1) return roundClean(w);
+  const cappedR = Math.min(r, 30);
+  if (formula === 'brzycki') {
+    const denom = Math.max(1, 37 - Math.min(cappedR, 35));
+    return roundClean((w * 36) / denom);
+  }
   // Fórmula de Epley (padrão Hevy/força para 2-15 reps)
-  return roundClean(w * (1 + r / 30));
+  return roundClean(w * (1 + cappedR / 30));
 }
 
 export function getDefaultTargetNumber(repsStr, fallback = 10) {
@@ -283,11 +288,12 @@ export function formatLastTimeSummary(history, displayUnit) {
   return `<strong>Última vez (${formatDateShort(history.session.finishedAt || history.session.startedAt)}):</strong> ${parts.join(', ')}`;
 }
 
-export function getHistoricalRecords(sessions, exerciseName, displayUnit, excludeSessionId = null) {
+export function getHistoricalRecords(sessions, exerciseName, displayUnit, excludeSessionId = null, formula = 'epley') {
   const key = (exerciseName || '').trim().toLowerCase();
   let hasHistory = false;
   let maxWeight = 0;
   let maxReps = 0;
+  let max1RM = 0;
   let maxDurationSec = 0;
   const maxRepsByWeight = [];
 
@@ -307,23 +313,25 @@ export function getHistoricalRecords(sessions, exerciseName, displayUnit, exclud
           const r = Number(st.reps) || 0;
           if (w > maxWeight) maxWeight = w;
           if (r > maxReps) maxReps = r;
+          const est = estimateOneRepMax(w, r, formula);
+          if (est > max1RM) max1RM = est;
           maxRepsByWeight.push({ weight: w, reps: r });
         }
       }
     }
   }
 
-  return { hasHistory, maxWeight, maxReps, maxDurationSec, maxRepsByWeight };
+  return { hasHistory, maxWeight, maxReps, max1RM, maxDurationSec, maxRepsByWeight };
 }
 
-export function evaluateSetPR(sessions, exercise, setObj, displayUnit, excludeSessionId = null) {
+export function evaluateSetPR(sessions, exercise, setObj, displayUnit, excludeSessionId = null, formula = 'epley') {
   if (!setObj.completed || isWarmupSet(setObj)) {
-    return { prWeight: false, prReps: false, prDuration: false };
+    return { prWeight: false, prReps: false, prDuration: false, pr1RM: false };
   }
 
-  const hist = getHistoricalRecords(sessions, exercise.name, displayUnit, excludeSessionId);
+  const hist = getHistoricalRecords(sessions, exercise.name, displayUnit, excludeSessionId, formula);
   if (!hist.hasHistory) {
-    return { prWeight: false, prReps: false, prDuration: false };
+    return { prWeight: false, prReps: false, prDuration: false, pr1RM: false };
   }
 
   if (exercise.type === 'timed') {
@@ -331,13 +339,16 @@ export function evaluateSetPR(sessions, exercise, setObj, displayUnit, excludeSe
     return {
       prWeight: false,
       prReps: false,
-      prDuration: sec > 0 && sec > hist.maxDurationSec
+      prDuration: sec > 0 && sec > hist.maxDurationSec,
+      pr1RM: false
     };
   }
 
   const w = Number(setObj.weight) || 0;
   const r = Number(setObj.reps) || 0;
   const prWeight = w > 0 && r > 0 && w > hist.maxWeight;
+  const est1RM = estimateOneRepMax(w, r, formula);
+  const pr1RM = w > 0 && r > 0 && hist.max1RM > 0 && est1RM > hist.max1RM + 0.05;
 
   let prReps = false;
   if (r > 0) {
@@ -354,7 +365,7 @@ export function evaluateSetPR(sessions, exercise, setObj, displayUnit, excludeSe
     }
   }
 
-  return { prWeight, prReps, prDuration: false };
+  return { prWeight, prReps, prDuration: false, pr1RM };
 }
 
 export function computeSessionStats(session, targetUnit = null) {
@@ -382,7 +393,7 @@ export function computeSessionStats(session, targetUnit = null) {
           const r = Number(st.reps) || 0;
           totalVolume += w * r;
         }
-        if (st.prWeight || st.prReps || st.prDuration) {
+        if (st.prWeight || st.prReps || st.prDuration || st.pr1RM) {
           prCount += 1;
         }
       }
@@ -567,4 +578,241 @@ export function computeMuscleVolume(sessions, {
     groups,
     scoreMap
   };
+}
+
+function getMondayKey(date) {
+  const { start } = getWeekBounds(0, date);
+  const y = start.getFullYear();
+  const m = String(start.getMonth() + 1).padStart(2, '0');
+  const d = String(start.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Calcula streak semanal inteligente (padrão Hevy):
+ * semanas consecutivas atingindo a meta de treinos da ficha sem quebrar nos dias de descanso.
+ */
+export function computeWeeklyStreak(sessions, workouts = [], referenceDate = new Date()) {
+  const plannedDays = new Set();
+  for (const w of workouts || []) {
+    for (const d of w.days || []) plannedDays.add(d);
+  }
+  const weeklyTarget = Math.max(1, plannedDays.size || 1);
+
+  const weekCounts = new Map();
+  let monthSessionsCount = 0;
+  const refYear = referenceDate.getFullYear();
+  const refMonth = referenceDate.getMonth();
+
+  for (const s of sessions || []) {
+    const dt = new Date(s.finishedAt || s.startedAt);
+    if (Number.isNaN(dt.getTime())) continue;
+    if (dt.getFullYear() === refYear && dt.getMonth() === refMonth) {
+      monthSessionsCount += 1;
+    }
+    const key = getMondayKey(dt);
+    weekCounts.set(key, (weekCounts.get(key) || 0) + 1);
+  }
+
+  const currentWeekBounds = getWeekBounds(0, referenceDate);
+  const currentWeekKey = getMondayKey(currentWeekBounds.start);
+  const currentWeekDone = weekCounts.get(currentWeekKey) || 0;
+
+  let currentStreak = 0;
+  let offset = currentWeekDone >= weeklyTarget ? 0 : -1;
+  while (offset >= -260) {
+    const { start } = getWeekBounds(offset, referenceDate);
+    const key = getMondayKey(start);
+    const done = weekCounts.get(key) || 0;
+    if (done >= weeklyTarget) {
+      currentStreak += 1;
+      offset -= 1;
+    } else {
+      break;
+    }
+  }
+
+  // Calcula melhor sequência histórica entre todas as semanas presentes
+  let bestStreak = currentStreak;
+  const allWeekKeys = Array.from(weekCounts.keys()).sort();
+  if (allWeekKeys.length > 0) {
+    const firstParts = allWeekKeys[0].split('-').map(Number);
+    const cursor = new Date(firstParts[0], firstParts[1] - 1, firstParts[2], 12, 0, 0);
+    const endCursor = new Date(currentWeekBounds.start.getTime() + 12 * 3600 * 1000);
+    let run = 0;
+    while (cursor <= endCursor) {
+      const k = getMondayKey(cursor);
+      if ((weekCounts.get(k) || 0) >= weeklyTarget) {
+        run += 1;
+        if (run > bestStreak) bestStreak = run;
+      } else {
+        run = 0;
+      }
+      cursor.setDate(cursor.getDate() + 7);
+    }
+  }
+
+  return {
+    currentStreak,
+    bestStreak,
+    weeklyTarget,
+    currentWeekDone,
+    monthSessionsCount
+  };
+}
+
+export function computePRBoard(sessions, { displayUnit = 'kg', formula = 'epley', resolveMeta = (ex) => ex } = {}) {
+  const map = new Map();
+  const repMilestones = [5, 8, 10, 12];
+
+  const sorted = [...(sessions || [])].sort(
+    (a, b) => new Date(a.finishedAt || a.startedAt) - new Date(b.finishedAt || b.startedAt)
+  );
+
+  for (const sess of sorted) {
+    const dt = sess.finishedAt || sess.startedAt;
+    const sessUnit = sess.unit || 'kg';
+
+    for (const ex of sess.exercises || []) {
+      const validSets = (ex.sets || []).filter((st) => st.completed && !isWarmupSet(st));
+      if (!validSets.length) continue;
+
+      const key = (ex.name || '').trim().toLowerCase();
+      if (!key) continue;
+
+      if (!map.has(key)) {
+        const meta = resolveMeta(ex) || ex;
+        map.set(key, {
+          name: ex.name.trim(),
+          type: ex.type === 'timed' ? 'timed' : 'strength',
+          durationUnit: ex.durationUnit === 'min' ? 'min' : 's',
+          primaryMuscle: meta.primaryMuscle || ex.primaryMuscle || '',
+          sessionsCount: 0,
+          bestWeight: 0,
+          bestWeightReps: 0,
+          bestWeightDate: '',
+          best1RM: 0,
+          best1RMDate: '',
+          bestVolume: 0,
+          bestVolumeDate: '',
+          bestDuration: 0,
+          bestDurationDate: '',
+          repMaxes: {}
+        });
+      }
+
+      const rec = map.get(key);
+      rec.sessionsCount += 1;
+
+      if (ex.type === 'timed') {
+        let sessTotal = 0;
+        for (const st of validSets) {
+          const d = Number(st.duration) || 0;
+          sessTotal += d;
+          if (d > rec.bestDuration) {
+            rec.bestDuration = roundClean(d);
+            rec.bestDurationDate = dt;
+          }
+        }
+        if (sessTotal > rec.bestVolume) {
+          rec.bestVolume = roundClean(sessTotal);
+          rec.bestVolumeDate = dt;
+        }
+      } else {
+        let sessVol = 0;
+        for (const st of validSets) {
+          const w = convertWeight(st.weight, sessUnit, displayUnit);
+          const r = Number(st.reps) || 0;
+          sessVol += w * r;
+
+          if (w > rec.bestWeight || (w === rec.bestWeight && r > rec.bestWeightReps)) {
+            rec.bestWeight = w;
+            rec.bestWeightReps = r;
+            rec.bestWeightDate = dt;
+          }
+
+          const est = estimateOneRepMax(w, r, formula);
+          if (est > rec.best1RM) {
+            rec.best1RM = est;
+            rec.best1RMDate = dt;
+          }
+
+          if (w > 0) {
+            for (const m of repMilestones) {
+              if (r >= m && w > (rec.repMaxes[m] || 0)) {
+                rec.repMaxes[m] = w;
+              }
+            }
+          }
+        }
+        if (sessVol > rec.bestVolume) {
+          rec.bestVolume = Math.round(sessVol);
+          rec.bestVolumeDate = dt;
+        }
+      }
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) =>
+    b.best1RM - a.best1RM || b.bestWeight - a.bestWeight || b.sessionsCount - a.sessionsCount
+  );
+}
+
+export function compareWithPreviousSession(sessions, targetSession, displayUnit = 'kg') {
+  if (!targetSession) return null;
+  const targetTime = new Date(targetSession.finishedAt || targetSession.startedAt).getTime();
+  const targetNameKey = (targetSession.workoutName || '').trim().toLowerCase();
+
+  const previous = [...(sessions || [])]
+    .filter((s) => {
+      if (!s || s.id === targetSession.id) return false;
+      const t = new Date(s.finishedAt || s.startedAt).getTime();
+      if (Number.isNaN(t) || t >= targetTime) return false;
+      if (targetSession.workoutId && s.workoutId && s.workoutId === targetSession.workoutId) return true;
+      return (s.workoutName || '').trim().toLowerCase() === targetNameKey;
+    })
+    .sort((a, b) => new Date(b.finishedAt || b.startedAt) - new Date(a.finishedAt || a.startedAt))[0];
+
+  if (!previous) return null;
+
+  const curStats = computeSessionStats(targetSession, displayUnit);
+  const prevStats = computeSessionStats(previous, displayUnit);
+  const volumeDelta = roundClean(curStats.totalVolume - prevStats.totalVolume);
+  const volumeDeltaPct = prevStats.totalVolume > 0
+    ? roundClean((volumeDelta / prevStats.totalVolume) * 100)
+    : null;
+
+  return {
+    previousSessionId: previous.id,
+    previousDate: previous.finishedAt || previous.startedAt,
+    volumeDelta,
+    volumeDeltaPct,
+    setsDelta: curStats.completedSets - prevStats.completedSets,
+    durationDeltaSec: (Number(targetSession.durationSeconds) || 0) - (Number(previous.durationSeconds) || 0)
+  };
+}
+
+export function recalculateSessionPRs(sessions, targetSession, { formula = 'epley' } = {}) {
+  if (!targetSession) return null;
+  const targetTime = new Date(targetSession.finishedAt || targetSession.startedAt).getTime();
+  const priorSessions = (sessions || []).filter((s) => {
+    if (!s || s.id === targetSession.id) return false;
+    const t = new Date(s.finishedAt || s.startedAt).getTime();
+    return !Number.isNaN(t) && t < targetTime;
+  });
+
+  const sessUnit = targetSession.unit || 'kg';
+  for (const ex of targetSession.exercises || []) {
+    for (const st of ex.sets || []) {
+      const pr = evaluateSetPR(priorSessions, ex, st, sessUnit, targetSession.id, formula);
+      Object.assign(st, pr);
+    }
+  }
+
+  const stats = computeSessionStats(targetSession, sessUnit);
+  targetSession.totalVolume = stats.totalVolume;
+  targetSession.completedSets = stats.completedSets;
+  targetSession.totalSets = stats.totalSets;
+  targetSession.prCount = stats.prCount;
+  return stats;
 }

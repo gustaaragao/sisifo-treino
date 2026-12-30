@@ -5,7 +5,7 @@ import { showToast } from '../components/toast-stack.js';
 import { startEmptySession, startSessionNow } from '../services/workout-session.js';
 import { esc, formatClock, formatDateFull, formatVolume } from '../utils/format.js';
 import { getPWAState, promptPWAInstall } from '../utils/pwa.js';
-import { computeSessionStats, computeWeeklySummary } from '../utils/workout-math.js';
+import { computeSessionStats, computeWeeklyStreak, computeWeeklySummary } from '../utils/workout-math.js';
 
 const INSTALL_DISMISS_KEY = 'sisifo_install_dismissed_at';
 const INSTALL_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -55,6 +55,7 @@ export function mountHomeView(container) {
   const activePlan = store.getActivePlan();
   const { activeSession, sessions, settings } = store.state;
   const weekSummary = computeWeeklySummary(sessions, workouts, settings.unit, 0);
+  const streak = computeWeeklyStreak(sessions, workouts, today);
 
   let activeBannerHtml = '';
   if (activeSession) {
@@ -198,7 +199,10 @@ export function mountHomeView(container) {
     <section class="card" aria-label="Resumo desta semana">
       <div class="section-label">
         <span>Esta semana</span>
-        <span class="tabular" style="color:var(--text);">${weekSummary.doneCount}/${weekSummary.plannedCount} treinos</span>
+        <span style="display:flex;align-items:center;gap:6px;">
+          ${streak.currentStreak > 0 ? `<span class="badge badge-primary tabular" title="Semanas consecutivas batendo a meta">🔥 ${streak.currentStreak} sem.</span>` : ''}
+          <span class="tabular" style="color:var(--text);">${weekSummary.doneCount}/${weekSummary.plannedCount} treinos</span>
+        </span>
       </div>
       <div class="stat-grid">
         <div class="stat-box">

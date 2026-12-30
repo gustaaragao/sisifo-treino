@@ -1738,3 +1738,94 @@
 .muscle-detail-card {
   border-color: var(--primary-border);
 }
+
+/* === Calendário Mensal, PR Board, Gráfico ativo e Comparação de Sessão === */
+.chart-point.is-active .chart-dot-halo {
+  opacity: 0.9;
+}
+
+.month-calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.month-calendar-title {
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.month-calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-subtle);
+  margin-bottom: 6px;
+}
+
+.month-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cal-cell {
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.cal-day {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.cal-day:hover { background: var(--bg-surface); color: var(--text); }
+.cal-day.has-session { background: var(--success-soft); border-color: var(--success-border); color: #fafafa; }
+.cal-day.is-today { border-color: var(--primary); }
+.cal-day.is-selected { background: var(--primary); border-color: var(--primary); color: #09090b; }
+
+.cal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f4f4f5;
+}
+
+.cal-day.is-selected .cal-dot { background: #09090b; }
+
+.pr-board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pr-board-item {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.session-comp-banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+}
+
+.history-subtabs {
+  margin-bottom: 12px;
+}

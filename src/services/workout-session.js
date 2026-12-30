@@ -293,7 +293,7 @@ export function updateSetField(exIdx, setIdx, field, rawValue) {
   if (!ex || !st) return null;
 
   st[field] = Math.max(0, roundClean(Number(rawValue) || 0));
-  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id);
+  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id, store.state.settings.oneRepMaxFormula || 'epley');
   Object.assign(st, pr);
   store.persist({ render: false });
   return { ex, set: st, session: sess };
@@ -320,7 +320,7 @@ export function toggleSetCompleted(exIdx, setIdx) {
     exerciseStopwatches.get(swKey).running = false;
   }
 
-  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id);
+  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id, store.state.settings.oneRepMaxFormula || 'epley');
   Object.assign(st, pr);
 
   let restSkipped = null;
@@ -339,7 +339,7 @@ export function toggleSetCompleted(exIdx, setIdx) {
   store.persist({ render: true });
   return {
     completed: st.completed,
-    gotPR: Boolean(st.prWeight || st.prReps || st.prDuration),
+    gotPR: Boolean(st.prWeight || st.prReps || st.prDuration || st.pr1RM),
     restSkipped
   };
 }
