@@ -149,9 +149,20 @@ async function testDistPWA() {
         ];
         const definedAll = expected.every(n => Boolean(customElements.get(n)));
 
+        // Aguarda elementos renderizados (runners de CI são mais lentos que a máquina local)
+        const waitFor = async (sel, timeoutMs = 8000) => {
+          const t0 = Date.now();
+          while (Date.now() - t0 < timeoutMs) {
+            const el = document.querySelector(sel);
+            if (el) return el;
+            await new Promise(r => setTimeout(r, 50));
+          }
+          throw new Error("Timeout aguardando seletor: " + sel);
+        };
+
         // Fluxo de treino + guia visual + calculadora de anilhas + aquecimento + RIR + nota fixa + conclusão
-        document.querySelector("[data-home-action=start][data-id=w_push]").click();
-        document.querySelector("[data-action=exercise-info][data-ex='0']").click();
+        (await waitFor("[data-home-action=start][data-id=w_push]")).click();
+        (await waitFor("[data-action=exercise-info][data-ex='0']")).click();
         const hasDemoSvg = Boolean(document.querySelector("app-modal app-exercise-demo svg"));
         const hasMuscleMapSvg = Boolean(document.querySelector("app-modal app-muscle-map svg"));
         document.querySelector("app-modal [data-modal-action=close]").click();
