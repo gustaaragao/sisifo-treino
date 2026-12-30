@@ -2,7 +2,7 @@ import { DAY_NAMES_FULL, DAY_NAMES_SHORT, TABS } from '../core/constants.js';
 import { store } from '../core/store.js';
 import { getModal } from '../components/modal-dialog.js';
 import { showToast } from '../components/toast-stack.js';
-import { startSessionNow } from '../services/workout-session.js';
+import { startEmptySession, startSessionNow } from '../services/workout-session.js';
 import { esc, formatClock, formatDateFull, formatVolume } from '../utils/format.js';
 import { getPWAState, promptPWAInstall } from '../utils/pwa.js';
 import { computeSessionStats, computeWeeklySummary } from '../utils/workout-math.js';
@@ -223,6 +223,11 @@ export function mountHomeView(container) {
         <button type="button" class="btn btn-ghost btn-sm" data-home-action="go-plans">Editar fichas</button>
       </div>
       ${otherWorkoutsHtml}
+      <div class="mt-3">
+        <button type="button" class="btn btn-secondary btn-block btn-sm" data-home-action="start-empty">
+          + Iniciar treino livre (vazio)
+        </button>
+      </div>
     </section>
   `;
 
@@ -240,7 +245,23 @@ export function mountHomeView(container) {
     if (!btn) return;
     const act = btn.dataset.homeAction;
     if (act === 'start') promptAndStartWorkout(btn.dataset.id);
-    else if (act === 'resume') store.setUI({ tab: TABS.WORKOUT });
+    else if (act === 'start-empty') {
+      const runEmpty = () => {
+        startEmptySession();
+        showToast('Treino livre iniciado!');
+      };
+      if (store.state.activeSession) {
+        getModal().confirm({
+          title: 'Substituir treino em andamento?',
+          message: `Você já tem "${store.state.activeSession.workoutName}" em andamento. Deseja descartar e iniciar um treino livre?`,
+          confirmText: 'Iniciar treino livre',
+          danger: true,
+          onConfirm: runEmpty
+        });
+      } else {
+        runEmpty();
+      }
+    } else if (act === 'resume') store.setUI({ tab: TABS.WORKOUT });
     else if (act === 'go-plans') store.setUI({ tab: TABS.PLANS });
     else if (act === 'install-app') {
       const pwa = getPWAState();

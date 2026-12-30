@@ -5,6 +5,7 @@ import { createDefaultState } from '../src/core/default-data.js';
 import { parseBackupJSON } from '../src/services/backup.js';
 import { esc, formatClock, formatVolume } from '../src/utils/format.js';
 import {
+  calculatePlatesPerSide,
   computeSessionStats,
   computeWeeklySummary,
   convertWeight,
@@ -157,4 +158,38 @@ test('generateWarmupSets cria rampa progressiva arredondada ao passo e sem dupli
   assert.equal(light[0].weight, 8);
 
   assert.deepEqual(generateWarmupSets(0), []);
+});
+
+test('calculatePlatesPerSide calcula anilhas por lado em kg, lb e sem barra', () => {
+  // 100 kg com barra olímpica de 20 kg -> 40 kg por lado = 1x25 + 1x15
+  const r100 = calculatePlatesPerSide(100, { barWeight: 20, unit: 'kg' });
+  assert.equal(r100.exact, true);
+  assert.equal(r100.perSideAchieved, 40);
+  assert.equal(r100.achievedTotal, 100);
+  assert.deepEqual(r100.platesPerSide, [
+    { weight: 25, count: 1 },
+    { weight: 15, count: 1 }
+  ]);
+
+  // 87.5 kg com barra 20 kg -> 33.75 kg por lado = 25 + 5 + 2.5 + 1.25
+  const r875 = calculatePlatesPerSide(87.5, { barWeight: 20, unit: 'kg' });
+  assert.equal(r875.exact, true);
+  assert.equal(r875.perSideAchieved, 33.75);
+  assert.equal(r875.achievedTotal, 87.5);
+
+  // 225 lb com barra 45 lb -> 90 lb por lado = 2x45
+  const rLb = calculatePlatesPerSide(225, { barWeight: 45, unit: 'lb' });
+  assert.equal(rLb.exact, true);
+  assert.deepEqual(rLb.platesPerSide, [{ weight: 45, count: 2 }]);
+
+  // Carga menor que a barra
+  const rLow = calculatePlatesPerSide(15, { barWeight: 20, unit: 'kg' });
+  assert.equal(rLow.platesPerSide.length, 0);
+  assert.equal(rLow.achievedTotal, 20);
+  assert.equal(rLow.exact, false);
+
+  // Leg press (sem barra = 0 kg) com 120 kg -> 60 kg por lado = 2x25 + 1x10
+  const rMachine = calculatePlatesPerSide(120, { barWeight: 0, unit: 'kg' });
+  assert.equal(rMachine.exact, true);
+  assert.equal(rMachine.perSideAchieved, 60);
 });

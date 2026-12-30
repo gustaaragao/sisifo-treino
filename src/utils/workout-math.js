@@ -101,6 +101,64 @@ export function generateWarmupSets(workingWeight, { weightStep = 2.5, unit = 'kg
   return result;
 }
 
+export function calculatePlatesPerSide(targetWeight, { barWeight = 20, unit = 'kg', availablePlates = null } = {}) {
+  const target = Math.max(0, roundClean(Number(targetWeight) || 0));
+  const bar = Math.max(0, roundClean(Number(barWeight) || 0));
+  const defaultPlates = unit === 'lb'
+    ? [45, 35, 25, 10, 5, 2.5]
+    : [25, 20, 15, 10, 5, 2.5, 1.25];
+  const plates = (Array.isArray(availablePlates) && availablePlates.length ? availablePlates : defaultPlates)
+    .map((p) => Number(p))
+    .filter((p) => p > 0)
+    .sort((a, b) => b - a);
+
+  if (target <= bar) {
+    return {
+      targetWeight: target,
+      barWeight: bar,
+      platesPerSide: [],
+      flatPlates: [],
+      perSideAchieved: 0,
+      achievedTotal: bar,
+      remainderTotal: roundClean(target - bar),
+      exact: Math.abs(target - bar) < 0.01
+    };
+  }
+
+  // Trabalha em centésimos inteiros para evitar erro de ponto flutuante (ex.: 1.25)
+  let remainingSideCents = Math.round(((target - bar) / 2) * 100);
+  const platesPerSide = [];
+  const flatPlates = [];
+  let achievedSideCents = 0;
+
+  for (const plate of plates) {
+    const plateCents = Math.round(plate * 100);
+    if (plateCents <= 0 || remainingSideCents < plateCents) continue;
+    const count = Math.floor(remainingSideCents / plateCents);
+    if (count > 0) {
+      platesPerSide.push({ weight: plate, count });
+      for (let i = 0; i < count; i++) flatPlates.push(plate);
+      remainingSideCents -= count * plateCents;
+      achievedSideCents += count * plateCents;
+    }
+  }
+
+  const perSideAchieved = roundClean(achievedSideCents / 100);
+  const achievedTotal = roundClean(bar + perSideAchieved * 2);
+  const remainderTotal = roundClean(target - achievedTotal);
+
+  return {
+    targetWeight: target,
+    barWeight: bar,
+    platesPerSide,
+    flatPlates,
+    perSideAchieved,
+    achievedTotal,
+    remainderTotal,
+    exact: Math.abs(remainderTotal) < 0.01
+  };
+}
+
 export function getLastExerciseHistory(sessions, exerciseName, excludeSessionId = null) {
   const key = (exerciseName || '').trim().toLowerCase();
   if (!key) return null;

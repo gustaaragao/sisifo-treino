@@ -1472,3 +1472,98 @@
   height: 20px;
   accent-color: var(--primary);
 }
+
+.set-type-option-danger {
+  border-color: var(--danger-border);
+  color: #fca5a5;
+}
+
+/* === Calculadora Visual de Anilhas === */
+.plate-calc-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.plate-calc-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.barbell-diagram {
+  display: flex;
+  align-items: center;
+  height: 92px;
+  padding: 6px 4px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+}
+
+.barbell-shaft {
+  width: 48px;
+  height: 10px;
+  background: linear-gradient(180deg, #a1a1aa, #52525b);
+  border-radius: 4px 0 0 4px;
+  flex-shrink: 0;
+}
+
+.barbell-collar {
+  width: 10px;
+  height: 26px;
+  background: #d4d4d8;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.barbell-sleeve {
+  position: relative;
+  flex: 1;
+  min-width: 160px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 6px;
+}
+
+.barbell-sleeve::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 12px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #71717a, #3f3f46);
+  border-radius: 0 4px 4px 0;
+  z-index: 0;
+}
+
+.barbell-plate {
+  position: relative;
+  z-index: 1;
+  min-width: 24px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #e4e4e7, #a1a1aa);
+  color: #09090b;
+  border: 1px solid #fafafa;
+  font-size: 0.7rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.plate-breakdown-text {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.plate-breakdown-text strong { color: var(--text); }

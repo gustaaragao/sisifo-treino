@@ -139,9 +139,11 @@ export function renderExerciseCard(ex, exIdx, { sessions, session, step, exercis
       <div class="exercise-actions-bar mt-2 mb-3">
         <button type="button" class="btn btn-secondary btn-sm" data-action="add-set" data-ex="${exIdx}">+ Série</button>
         ${ex.type !== 'timed' ? `<button type="button" class="btn btn-secondary btn-sm" data-action="generate-warmup" data-ex="${exIdx}" aria-label="Gerar séries de aquecimento">🔥 Aquecer</button>` : ''}
+        ${ex.type !== 'timed' ? `<button type="button" class="btn btn-secondary btn-sm" data-action="open-plate-calc" data-ex="${exIdx}" aria-label="Abrir calculadora de anilhas">🏋 Anilhas</button>` : ''}
         <button type="button" class="btn btn-secondary btn-sm" data-action="manual-rest" data-sec="${ex.rest}" data-label="${esc(ex.name)}">⏱ ${esc(restLabel)}</button>
         <button type="button" class="btn btn-icon" data-action="edit-ex-rest" data-ex="${exIdx}" aria-label="Ajustar descanso de ${esc(ex.name)}" title="Ajustar descanso">⚙</button>
         <button type="button" class="btn btn-secondary btn-sm" data-action="exercise-info" data-ex="${exIdx}" aria-label="Como fazer ${esc(ex.name)}">ⓘ Guia</button>
+        <button type="button" class="btn btn-icon" data-action="exercise-menu" data-ex="${exIdx}" aria-label="Mais opções para ${esc(ex.name)}" title="Mais opções">⋮</button>
       </div>
       <div class="field" style="margin-bottom:0;">
         <label for="ex-note-${exIdx}">Observações desta sessão</label>

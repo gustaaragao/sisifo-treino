@@ -3,17 +3,26 @@ import { store } from '../core/store.js';
 import { renderExerciseCard, renderPRBadges } from '../components/exercise-card.js';
 import { getModal } from '../components/modal-dialog.js';
 import { openExerciseDetailModal } from '../components/modals/exercise-detail-modal.js';
+import { openExercisePickerModal } from '../components/modals/exercise-picker-modal.js';
+import { openPlateCalculatorModal } from '../components/modals/plate-calculator-modal.js';
 import { showToast } from '../components/toast-stack.js';
 import { restTimer } from '../services/rest-timer.js';
 import {
+  addExerciseToActiveSession,
   addSetToExercise,
+  applyWeightToExerciseSets,
   commitFinishedSession,
   copySetValuesToPending,
   discardActiveSession,
   getRunningStopwatches,
+  hasActiveSessionStructureChanged,
   insertWarmupSetsForExercise,
+  moveExerciseInActiveSession,
+  removeExerciseFromActiveSession,
   removeSetFromExercise,
+  replaceExerciseInActiveSession,
   setExerciseSetType,
+  startEmptySession,
   stepSetField,
   toggleExerciseStopwatch,
   toggleSetCompleted,
@@ -21,6 +30,7 @@ import {
   updateExerciseRest,
   updateSetField
 } from '../services/workout-session.js';
+import { resolveExerciseMetadata } from '../utils/catalog-query.js';
 import { esc, formatClock, formatDurationHuman, formatNumber, formatVolume } from '../utils/format.js';
 import { computeSessionStats, isWarmupSet, normalizeSetType } from '../utils/workout-math.js';
 import { promptAndStartWorkout } from './home-view.js';
@@ -169,10 +179,154 @@ function openExerciseRestModal(exIdx) {
   });
 }
 
+function openQuickCustomSessionExerciseModal(initialName = '', { replaceIndex = null } = {}) {
+  const modal = getModal();
+  modal.open(`
+    <div class="modal-header">
+      <h2 class="modal-title">${replaceIndex !== null ? 'Substituir por personalizado' : 'Novo exercício no treino'}</h2>
+      <button type="button" class="btn-icon" data-modal-action="close" aria-label="Fechar">✕</button>
+    </div>
+    <form id="quick-session-ex-form">
+      <div class="field">
+        <label for="qs-ex-name">Nome do exercício</label>
+        <input id="qs-ex-name" type="text" class="input" required placeholder="Ex.: Elevação pélvica máquina" value="${esc(initialName)}" />
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="qs-ex-sets">Séries</label>
+          <input id="qs-ex-sets" type="number" inputmode="numeric" min="1" max="15" class="input" value="3" />
+        </div>
+        <div class="field">
+          <label for="qs-ex-reps">Faixa de reps</label>
+          <input id="qs-ex-reps" type="text" class="input" value="8-12" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" data-modal-action="close">Cancelar</button>
+        <button type="submit" class="btn btn-primary">${replaceIndex !== null ? 'Substituir' : 'Adicionar'}</button>
+      </div>
+    </form>
+  `, {
+    onMount(sheet) {
+      sheet.querySelector('#quick-session-ex-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = sheet.querySelector('#qs-ex-name').value.trim();
+        if (!name) return;
+        const payload = {
+          name,
+          type: 'strength',
+          sets: Math.max(1, Number(sheet.querySelector('#qs-ex-sets').value) || 3),
+          reps: sheet.querySelector('#qs-ex-reps').value.trim() || '8-12',
+          rest: store.state.settings.defaultRest || 90
+        };
+        modal.close();
+        if (replaceIndex !== null) {
+          replaceExerciseInActiveSession(replaceIndex, payload);
+          showToast(`Exercício trocado para "${name}".`);
+        } else {
+          addExerciseToActiveSession(payload);
+          showToast(`"${name}" adicionado ao treino!`);
+        }
+      });
+    }
+  });
+}
+
+function openExerciseMenuModal(exIdx) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  if (!ex) return;
+
+  const modal = getModal();
+  const meta = resolveExerciseMetadata(ex, store.state.exerciseLibrary);
+  const canMoveUp = exIdx > 0;
+  const canMoveDown = exIdx < sess.exercises.length - 1;
+  const hasCompleted = ex.sets.some((s) => s.completed);
+
+  modal.open(`
+    <div class="modal-header">
+      <h2 class="modal-title">${esc(ex.name)}</h2>
+      <button type="button" class="btn-icon" data-modal-action="close" aria-label="Fechar">✕</button>
+    </div>
+    <div class="set-type-sheet-list">
+      <button type="button" class="set-type-option" id="ex-menu-swap">
+        <span style="font-size:1.15rem;">⇄</span>
+        <span style="flex:1;text-align:left;">
+          <strong style="display:block;">Trocar exercício (aparelho ocupado)</strong>
+          <span class="text-xs text-muted">Abre sugestões do mesmo grupo muscular e puxa o último histórico</span>
+        </span>
+      </button>
+      ${canMoveUp ? `
+        <button type="button" class="set-type-option" id="ex-menu-up">
+          <span style="font-size:1.15rem;">↑</span>
+          <span style="flex:1;text-align:left;"><strong>Mover para cima</strong></span>
+        </button>
+      ` : ''}
+      ${canMoveDown ? `
+        <button type="button" class="set-type-option" id="ex-menu-down">
+          <span style="font-size:1.15rem;">↓</span>
+          <span style="flex:1;text-align:left;"><strong>Mover para baixo</strong></span>
+        </button>
+      ` : ''}
+      <button type="button" class="set-type-option set-type-option-danger" id="ex-menu-remove">
+        <span style="font-size:1.15rem;">🗑</span>
+        <span style="flex:1;text-align:left;">
+          <strong style="display:block;">Remover deste treino</strong>
+          <span class="text-xs text-muted">Remove apenas desta sessão em andamento</span>
+        </span>
+      </button>
+    </div>
+  `, {
+    onMount(sheet) {
+      sheet.querySelector('#ex-menu-swap')?.addEventListener('click', () => {
+        openExercisePickerModal({
+          title: `Trocar · ${ex.name}`,
+          initialMuscle: meta.primaryMuscle || 'all',
+          onSelect: (chosen) => {
+            replaceExerciseInActiveSession(exIdx, chosen);
+            showToast(`Trocado para "${chosen.name}"!`);
+          },
+          onCreateCustom: (query) => openQuickCustomSessionExerciseModal(query, { replaceIndex: exIdx })
+        });
+      });
+
+      sheet.querySelector('#ex-menu-up')?.addEventListener('click', () => {
+        modal.close();
+        moveExerciseInActiveSession(exIdx, -1);
+      });
+
+      sheet.querySelector('#ex-menu-down')?.addEventListener('click', () => {
+        modal.close();
+        moveExerciseInActiveSession(exIdx, 1);
+      });
+
+      sheet.querySelector('#ex-menu-remove')?.addEventListener('click', () => {
+        const doRemove = () => {
+          removeExerciseFromActiveSession(exIdx);
+          showToast(`"${ex.name}" removido do treino.`);
+        };
+        if (hasCompleted) {
+          modal.confirm({
+            title: 'Remover exercício?',
+            message: `Você já concluiu séries em "${ex.name}". Deseja remover mesmo assim?`,
+            confirmText: 'Remover',
+            danger: true,
+            onConfirm: doRemove
+          });
+        } else {
+          modal.close();
+          doRemove();
+        }
+      });
+    }
+  });
+}
+
 function promptFinishWorkout() {
   const sess = store.state.activeSession;
   if (!sess) return;
   const stats = computeSessionStats(sess, sess.unit);
+  const structureChanged = hasActiveSessionStructureChanged();
   const modal = getModal();
 
   if (stats.completedSets === 0) {
@@ -189,22 +343,36 @@ function promptFinishWorkout() {
   }
 
   const durationSec = Math.max(60, Math.floor((Date.now() - new Date(sess.startedAt).getTime()) / 1000));
-  modal.confirm({
-    title: 'Finalizar treino?',
-    message: `
-      <div class="stat-grid mb-3">
-        <div class="stat-box"><span class="stat-label">Duração</span><span class="stat-value tabular">${esc(formatDurationHuman(durationSec))}</span></div>
-        <div class="stat-box"><span class="stat-label">Séries</span><span class="stat-value tabular">${stats.completedSets}/${stats.totalSets}</span></div>
-        <div class="stat-box"><span class="stat-label">Volume</span><span class="stat-value tabular">${esc(formatVolume(stats.totalVolume, sess.unit))}</span></div>
-      </div>
-      ${stats.prCount > 0 ? `<div class="badge badge-gold mb-2">🏆 ${stats.prCount} recorde(s) pessoal(is) batido(s)!</div>` : ''}
-      <p class="text-muted text-sm" style="margin:6px 0 0;">O treino será salvo no seu histórico e os gráficos serão atualizados.</p>
-    `,
-    isHtml: true,
-    confirmText: 'Salvar treino',
-    onConfirm: () => {
-      commitFinishedSession();
-      showToast('Treino salvo no histórico!');
+  modal.open(`
+    <div class="modal-header">
+      <h2 class="modal-title">Finalizar treino?</h2>
+      <button type="button" class="btn-icon" data-modal-action="close" aria-label="Fechar">✕</button>
+    </div>
+    <div class="stat-grid mb-3">
+      <div class="stat-box"><span class="stat-label">Duração</span><span class="stat-value tabular">${esc(formatDurationHuman(durationSec))}</span></div>
+      <div class="stat-box"><span class="stat-label">Séries</span><span class="stat-value tabular">${stats.completedSets}/${stats.totalSets}</span></div>
+      <div class="stat-box"><span class="stat-label">Volume</span><span class="stat-value tabular">${esc(formatVolume(stats.totalVolume, sess.unit))}</span></div>
+    </div>
+    ${stats.prCount > 0 ? `<div class="badge badge-gold mb-2">🏆 ${stats.prCount} recorde(s) pessoal(is) batido(s)!</div>` : ''}
+    ${structureChanged ? `
+      <label class="checkbox-row mb-2">
+        <input type="checkbox" id="finish-sync-plan" />
+        <span class="text-sm">Atualizar a ficha original com os exercícios/séries alterados hoje</span>
+      </label>
+    ` : ''}
+    <p class="text-muted text-sm mb-3" style="margin-top:6px;">O treino será salvo no seu histórico e os gráficos serão atualizados.</p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-secondary" data-modal-action="close">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btn-confirm-finish">Salvar treino</button>
+    </div>
+  `, {
+    onMount(sheet) {
+      sheet.querySelector('#btn-confirm-finish')?.addEventListener('click', () => {
+        const syncPlan = Boolean(sheet.querySelector('#finish-sync-plan')?.checked);
+        modal.close();
+        commitFinishedSession({ syncPlan });
+        showToast(syncPlan ? 'Treino salvo e ficha atualizada!' : 'Treino salvo no histórico!');
+      });
     }
   });
 }
@@ -245,10 +413,13 @@ export function mountWorkoutView(container) {
           <h3>Nenhum treino em andamento</h3>
           <p>Suas séries são salvas automaticamente a cada marcação, sem risco de perder dados.</p>
           ${todayWorkout ? `
-            <button type="button" class="btn btn-primary btn-block mb-3" data-action="start-workout" data-id="${esc(todayWorkout.id)}">
+            <button type="button" class="btn btn-primary btn-block mb-2" data-action="start-workout" data-id="${esc(todayWorkout.id)}">
               ▶ Iniciar treino de hoje: ${esc(todayWorkout.name)}
             </button>
           ` : ''}
+          <button type="button" class="btn btn-secondary btn-block mb-3" data-action="start-empty">
+            + Iniciar treino livre (montar na hora)
+          </button>
         </div>
         ${workouts.map((w) => `
           <div class="workout-list-item">
@@ -263,8 +434,13 @@ export function mountWorkoutView(container) {
     `;
 
     const onEmptyClick = (e) => {
-      const btn = e.target.closest('[data-action="start-workout"]');
-      if (btn) promptAndStartWorkout(btn.dataset.id);
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      if (btn.dataset.action === 'start-workout') promptAndStartWorkout(btn.dataset.id);
+      else if (btn.dataset.action === 'start-empty') {
+        startEmptySession();
+        showToast('Treino livre iniciado! Adicione seus exercícios.');
+      }
     };
     container.addEventListener('click', onEmptyClick);
     return () => container.removeEventListener('click', onEmptyClick);
@@ -298,14 +474,25 @@ export function mountWorkoutView(container) {
       </div>
     </div>
 
-    ${sess.exercises.map((ex, idx) => renderExerciseCard(ex, idx, {
+    ${sess.exercises.length > 0 ? sess.exercises.map((ex, idx) => renderExerciseCard(ex, idx, {
       sessions: store.state.sessions,
       session: sess,
       step,
       exerciseLibrary: store.state.exerciseLibrary
-    })).join('')}
+    })).join('') : `
+      <section class="card">
+        <div class="empty-state" style="padding:20px 10px;">
+          <span class="empty-state-icon">🏋️</span>
+          <h3>Treino livre pronto</h3>
+          <p>Toque no botão abaixo para adicionar exercícios da biblioteca ou personalizados.</p>
+        </div>
+      </section>
+    `}
 
     <div class="card mt-3">
+      <button type="button" class="btn btn-secondary btn-block mb-2" data-action="add-session-exercise">
+        + Adicionar exercício ao treino
+      </button>
       <button type="button" class="btn btn-primary btn-block" data-action="finish-workout">
         ✓ Finalizar treino e salvar no histórico
       </button>
@@ -344,6 +531,39 @@ export function mountWorkoutView(container) {
       }
     } else if (action === 'edit-ex-rest') {
       openExerciseRestModal(Number(btn.dataset.ex));
+    } else if (action === 'open-plate-calc') {
+      const exIdx = Number(btn.dataset.ex);
+      const ex = sess.exercises?.[exIdx];
+      if (!ex) return;
+      const meta = resolveExerciseMetadata(ex, store.state.exerciseLibrary);
+      const refSet = ex.sets.find((s) => !s.completed && !isWarmupSet(s))
+        || ex.sets.find((s) => !isWarmupSet(s))
+        || ex.sets[0];
+      openPlateCalculatorModal({
+        initialWeight: refSet?.weight || 0,
+        unit: sess.unit,
+        equipment: meta.equipment || ex.equipment || 'barbell',
+        exerciseName: ex.name,
+        onApply: (weight, { applyAll }) => {
+          const count = applyWeightToExerciseSets(exIdx, weight, { applyAll });
+          if (count > 0) {
+            showToast(`Carga ${formatNumber(weight)} ${sess.unit} aplicada em ${count} série(s).`);
+          } else {
+            showToast('Nenhuma série pendente para aplicar.', true);
+          }
+        }
+      });
+    } else if (action === 'exercise-menu') {
+      openExerciseMenuModal(Number(btn.dataset.ex));
+    } else if (action === 'add-session-exercise') {
+      openExercisePickerModal({
+        title: 'Adicionar exercício ao treino',
+        onSelect: (chosen) => {
+          addExerciseToActiveSession(chosen);
+          showToast(`"${chosen.name}" adicionado ao treino!`);
+        },
+        onCreateCustom: (query) => openQuickCustomSessionExerciseModal(query)
+      });
     } else if (action === 'step-val') {
       const exIdx = Number(btn.dataset.ex);
       const setIdx = Number(btn.dataset.set);
