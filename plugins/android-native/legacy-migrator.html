@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Sisifo Legacy Migrator</title>
+</head>
+<body>
+  <script>
+    (function () {
+      var sent = false;
+
+      function sendResult(payload) {
+        if (sent) return;
+        sent = true;
+        try {
+          if (window.SisifoMigratorBridge && typeof window.SisifoMigratorBridge.onResult === 'function') {
+            window.SisifoMigratorBridge.onResult(JSON.stringify(payload));
+          }
+        } catch (err) {
+          try {
+            if (window.SisifoMigratorBridge && typeof window.SisifoMigratorBridge.onResult === 'function') {
+              window.SisifoMigratorBridge.onResult(JSON.stringify({
+                source: 'none',
+                state: null,
+                snapshots: [],
+                restTimer: null
+              }));
+            }
+          } catch (ignored) {}
+        }
+      }
+
+      function safeParseJson(raw) {
+        if (!raw || typeof raw !== 'string') return null;
+        try {
+          return JSON.parse(raw);
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function readLocalStorageData() {
+        var result = {
+          state: null,
+          legacyState: null,
+          snapshots: [],
+          restTimer: null
+        };
+
+        try {
+          if (!window.localStorage) return result;
+          var parsedState = safeParseJson(window.localStorage.getItem('sisifo_treino_state_v1'));
+          if (parsedState && typeof parsedState === 'object') {
+            result.state = parsedState;
+          }
+
+          var parsedLegacy = safeParseJson(window.localStorage.getItem('meus_treinos_app_state_v1'));
+          if (parsedLegacy && typeof parsedLegacy === 'object') {
+            result.legacyState = parsedLegacy;
+          }
+
+          var parsedSnapshots = safeParseJson(window.localStorage.getItem('sisifo_treino_snapshots_v1'));
+          if (Array.isArray(parsedSnapshots)) {
+            result.snapshots = parsedSnapshots;
+          }
+
+          var parsedTimer = safeParseJson(window.localStorage.getItem('sisifo_rest_timer_v1'));
+          if (parsedTimer && typeof parsedTimer === 'object') {
+            result.restTimer = parsedTimer;
+          }
+        } catch (err) {}
+
+        return result;
+      }
+
+      function finalizePayload(idbState, idbSnapshots, ls) {
+        var source = 'none';
+        var state = null;
+
+        if (idbState && typeof idbState === 'object') {
+          source = 'indexeddb';
+          state = idbState;
+        } else if (ls.state && typeof ls.state === 'object') {
+          source = 'localstorage';
+          state = ls.state;
+        } else if (ls.legacyState && typeof ls.legacyState === 'object') {
+          source = 'legacy_localstorage';
+          state = ls.legacyState;
+        }
+
+        var snapshots = Array.isArray(idbSnapshots) && idbSnapshots.length > 0
+          ? idbSnapshots
+          : (Array.isArray(ls.snapshots) ? ls.snapshots : []);
+
+        var restTimer = ls.restTimer && typeof ls.restTimer === 'object' ? ls.restTimer : null;
+
+        sendResult({
+          source: source,
+          state: state,
+          snapshots: snapshots,
+          restTimer: restTimer
+        });
+      }
+
+      function run() {
+        var ls = readLocalStorageData();
+
+        if (!window.indexedDB || typeof window.indexedDB.open !== 'function') {
+          finalizePayload(null, [], ls);
+          return;
+        }
+
+        var finished = false;
+        function done(idbState, idbSnapshots) {
+          if (finished) return;
+          finished = true;
+          finalizePayload(idbState, idbSnapshots, ls);
+        }
+
+        try {
+          var req = window.indexedDB.open('SisifoTreinoDB');
+
+          req.onupgradeneeded = function (event) {
+            try {
+              if (event.oldVersion === 0 && event.target && event.target.transaction) {
+                event.target.transaction.abort();
+              }
+            } catch (err) {}
+          };
+
+          req.onerror = function () {
+            done(null, []);
+          };
+
+          req.onblocked = function () {
+            done(null, []);
+          };
+
+          req.onsuccess = function (event) {
+            var db = event.target && event.target.result;
+            if (!db) {
+              done(null, []);
+              return;
+            }
+
+            var hasKv = db.objectStoreNames && db.objectStoreNames.contains('kv');
+            var hasSnapshots = db.objectStoreNames && db.objectStoreNames.contains('snapshots');
+            if (!hasKv && !hasSnapshots) {
+              try { db.close(); } catch (err) {}
+              done(null, []);
+              return;
+            }
+
+            var idbState = null;
+            var idbSnapshots = [];
+            var pending = (hasKv ? 1 : 0) + (hasSnapshots ? 1 : 0);
+
+            function checkComplete() {
+              pending -= 1;
+              if (pending <= 0) {
+                try { db.close(); } catch (err) {}
+                done(idbState, idbSnapshots);
+              }
+            }
+
+            if (hasKv) {
+              try {
+                var kvTx = db.transaction('kv', 'readonly');
+                var kvReq = kvTx.objectStore('kv').get('state');
+                kvReq.onsuccess = function () {
+                  if (kvReq.result && typeof kvReq.result === 'object') {
+                    idbState = kvReq.result;
+                  }
+                  checkComplete();
+                };
+                kvReq.onerror = function () {
+                  checkComplete();
+                };
+              } catch (err) {
+                checkComplete();
+              }
+            }
+
+            if (hasSnapshots) {
+              try {
+                var snapTx = db.transaction('snapshots', 'readonly');
+                var snapReq = snapTx.objectStore('snapshots').getAll();
+                snapReq.onsuccess = function () {
+                  if (Array.isArray(snapReq.result)) {
+                    idbSnapshots = snapReq.result;
+                  }
+                  checkComplete();
+                };
+                snapReq.onerror = function () {
+                  checkComplete();
+                };
+              } catch (err) {
+                checkComplete();
+              }
+            }
+          };
+        } catch (err) {
+          done(null, []);
+        }
+      }
+
+      run();
+    })();
+  </script>
+</body>
+</html>

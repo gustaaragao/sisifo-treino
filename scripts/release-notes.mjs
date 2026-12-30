@@ -3,12 +3,123 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parseChangelogMarkdown } from '../src/utils/changelog.js';
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
 const CONVENTIONAL_RE = /^([a-zA-Z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/;
+
+function normalizeSearchText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function detectSectionCategory(heading) {
+  const norm = normalizeSearchText(heading);
+  if (norm.includes('incompativ')) return 'breaking';
+  if (norm.includes('novidade')) return 'feat';
+  if (norm.includes('correc')) return 'fix';
+  if (norm.includes('melhoria') || norm.includes('visual')) return 'improve';
+  return 'maintenance';
+}
+
+function parseBulletLine(line) {
+  const trimmed = line.replace(/^-\s+/, '').trim();
+  if (!trimmed) return null;
+
+  let hash = '';
+  let rest = trimmed;
+  const hashMatch = rest.match(/\s*\(`([0-9a-f]{7,40})`\)\s*$/i);
+  if (hashMatch) {
+    hash = hashMatch[1];
+    rest = rest.slice(0, hashMatch.index).trim();
+  }
+
+  let scope = '';
+  let text = rest;
+  const scopeMatch = rest.match(/^\*\*([^*]+?):\*\*\s*(.+)$/);
+  if (scopeMatch) {
+    scope = scopeMatch[1].trim();
+    text = scopeMatch[2].trim();
+  }
+
+  return { scope, text, hash };
+}
+
+export function parseChangelogMarkdown(markdown) {
+  const lines = String(markdown || '').split(/\r?\n/);
+  const entries = [];
+  let currentEntry = null;
+  let currentSection = null;
+
+  const flushSection = () => {
+    if (currentEntry && currentSection && currentSection.items.length > 0) {
+      currentEntry.sections.push(currentSection);
+    }
+    currentSection = null;
+  };
+
+  const flushEntry = () => {
+    flushSection();
+    if (currentEntry) {
+      entries.push(currentEntry);
+    }
+    currentEntry = null;
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+
+    const releaseMatch = line.match(/^##\s+(v?\d+\.\d+\.\d+)(?:\s+\((\d{4}-\d{2}-\d{2})\))?/i);
+    if (releaseMatch) {
+      flushEntry();
+      const rawVer = releaseMatch[1];
+      const version = /^v/i.test(rawVer) ? rawVer.replace(/^V/, 'v') : `v${rawVer}`;
+      currentEntry = {
+        version,
+        date: releaseMatch[2] || '',
+        previousVersion: null,
+        summary: '',
+        sections: []
+      };
+      continue;
+    }
+
+    if (!currentEntry) continue;
+
+    const prevMatch = line.match(/^>\s*Altera[cç][oõ]es\s+desde\s+`(v?\d+\.\d+\.\d+)`/i);
+    if (prevMatch) {
+      currentEntry.previousVersion = /^v/i.test(prevMatch[1])
+        ? prevMatch[1].replace(/^V/, 'v')
+        : `v${prevMatch[1]}`;
+      continue;
+    }
+
+    const sectionMatch = line.match(/^###\s+(.+)$/);
+    if (sectionMatch) {
+      flushSection();
+      currentSection = {
+        category: detectSectionCategory(sectionMatch[1]),
+        items: []
+      };
+      continue;
+    }
+
+    if (line.startsWith('- ')) {
+      const item = parseBulletLine(line);
+      if (!item) continue;
+      if (!currentSection) {
+        currentSection = { category: 'maintenance', items: [] };
+      }
+      currentSection.items.push(item);
+    }
+  }
+
+  flushEntry();
+  return entries;
+}
 
 export function parseSemver(ver) {
   const cleaned = String(ver || '').trim().replace(/^v/i, '').split(/[+-]/)[0];
@@ -89,19 +200,19 @@ export function formatReleaseNotes({ version, previousTag = null, commits = [], 
   }
 
   if (buckets.breaking.length) {
-    sections.push(`### ⚠️ Mudanças incompatíveis\n${buckets.breaking.join('\n')}`);
+    sections.push(`### Mudanças incompatíveis\n${buckets.breaking.join('\n')}`);
   }
   if (buckets.feat.length) {
-    sections.push(`### ✨ Novidades\n${buckets.feat.join('\n')}`);
+    sections.push(`### Novidades\n${buckets.feat.join('\n')}`);
   }
   if (buckets.fix.length) {
-    sections.push(`### 🐛 Correções\n${buckets.fix.join('\n')}`);
+    sections.push(`### Correções\n${buckets.fix.join('\n')}`);
   }
   if (buckets.improve.length) {
-    sections.push(`### ⚡ Melhorias e Visual\n${buckets.improve.join('\n')}`);
+    sections.push(`### Melhorias e Visual\n${buckets.improve.join('\n')}`);
   }
   if (buckets.other.length) {
-    sections.push(`### 🔧 Manutenção e Documentação\n${buckets.other.join('\n')}`);
+    sections.push(`### Manutenção e Documentação\n${buckets.other.join('\n')}`);
   }
   if (!filtered.length) {
     sections.push('- Release de manutenção.');
@@ -261,11 +372,11 @@ export function formatChangelogDataModule(entries) {
     ].join('\n');
   }).join(',\n');
 
-  return `export const CHANGELOG_ENTRIES = Object.freeze([\n${renderedEntries}\n]);\n`;
+  return `import type { ChangelogEntry } from '../types/models';\n\nexport const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = Object.freeze([\n${renderedEntries}\n]);\n`;
 }
 
 export function syncChangelogDataModule(markdown, cwd = ROOT) {
-  const dataPath = path.join(cwd, 'src', 'core', 'changelog-data.js');
+  const dataPath = path.join(cwd, 'src', 'core', 'changelog-data.ts');
   const existingSummaries = readExistingSummaries(dataPath);
   const parsed = parseChangelogMarkdown(markdown);
 
@@ -283,15 +394,13 @@ export function syncChangelogDataModule(markdown, cwd = ROOT) {
       }))
       .filter((section) => section.items.length > 0);
 
-    const normalizedEntry = {
+    return {
       version: entry.version,
       date: entry.date,
       previousVersion: entry.previousVersion || null,
       summary: existingSummaries.get(entry.version) || buildReleaseSummary({ sections }),
       sections
     };
-
-    return normalizedEntry;
   });
 
   fs.mkdirSync(path.dirname(dataPath), { recursive: true });

@@ -1,14 +1,14 @@
-name: Build Android APK (Offline WebView)
+name: Build Android APK (React Native)
 
 on:
   workflow_call:
     inputs:
       version_name:
-        description: "Nome da versão do APK (ex.: 1.4.0)"
+        description: "Nome da versão do APK (ex.: 2.0.0)"
         required: true
         type: string
       version_code:
-        description: "Código inteiro crescente (ex.: 10400)"
+        description: "Código inteiro crescente (ex.: 20000)"
         required: true
         type: string
       git_ref:
@@ -31,7 +31,7 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: "Nome da versão do APK (ex.: 1.4.0 — vazio usa package.json)"
+        description: "Nome da versão do APK (ex.: 2.0.0 — vazio usa package.json)"
         required: false
         default: ""
       version_code:
@@ -64,6 +64,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: "npm"
 
       - name: Configurar JDK 17 (Temurin)
         uses: actions/setup-java@v5
@@ -71,12 +72,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Configurar Gradle 8.7
+      - name: Configurar cache do Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
 
-      - name: Preparar versão, keystore e assets offline do APK
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Preparar versão, keystore e projeto Android via Expo Prebuild
         id: prep
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -100,8 +102,8 @@ jobs:
             VER_CODE="$(node --input-type=module -e "import { computeAndroidVersionCode } from './scripts/release-notes.mjs'; console.log(computeAndroidVersionCode('${VER_NAME}'));")"
           fi
 
-          RELEASE_VERSION="${VER_NAME}" npm run build
-          npm run android:prepare
+          RELEASE_VERSION="${VER_NAME}" ANDROID_VERSION_CODE="${VER_CODE}" \
+            npx expo prebuild --platform android --clean --no-install
 
           ALIAS="${KEY_ALIAS:-sisifo-release}"
 
@@ -137,7 +139,7 @@ jobs:
           set +o pipefail
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
-      - name: Compilar e assinar APK Android 100% offline
+      - name: Compilar e assinar APK Android Release
         id: compile
         env:
           KEY_ALIAS_RESOLVED: ${{ steps.prep.outputs.key_alias }}
@@ -147,16 +149,15 @@ jobs:
         run: |
           set -euo pipefail
 
+          chmod +x android/gradlew
           (
             cd android
-            gradle assembleRelease --no-daemon \
-              -PappVersionName="${VER_NAME}" \
-              -PappVersionCode="${VER_CODE}"
+            ./gradlew assembleRelease --no-daemon
           )
 
           RAW_APK="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
           if [ -z "${RAW_APK}" ] || [ ! -f "${RAW_APK}" ]; then
-            echo "Erro: APK release não encontrado após gradle assembleRelease"
+            echo "Erro: APK release não encontrado após ./gradlew assembleRelease"
             exit 1
           fi
 
@@ -175,14 +176,12 @@ jobs:
           echo "apk_sha256=${SHA256}" >> "$GITHUB_OUTPUT"
 
           {
-            echo "## APK Android Offline Gerado (Sísifo Treino)"
+            echo "## APK Android Gerado (Sísifo Treino — React Native)"
             echo "- **Arquivo:** \`sisifo-treino.apk\`"
             echo "- **Pacote:** \`com.sisifo.treino\`"
             echo "- **Versão:** \`${VER_NAME}\` (code \`${VER_CODE}\`)"
             echo "- **Keystore release configurada:** \`${{ steps.prep.outputs.signed_with_release }}\`"
             echo "- **SHA-256 do certificado:** \`${SHA256}\`"
-            echo ""
-            echo "> APK 100% standalone offline (sem dependência de site ou servidor externo)."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publicar APK como artefato do workflow
@@ -205,5 +204,5 @@ jobs:
           else
             gh release create "${TAG}" "${APK_PATH}" \
               --title "Sísifo Treino Android APK (${TAG})" \
-              --notes "APK Android 100% offline (\`com.sisifo.treino\`). SHA-256: \`${{ steps.compile.outputs.apk_sha256 }}\`."
+              --notes "APK Android React Native 100% offline-first (\`com.sisifo.treino\`). SHA-256: \`${{ steps.compile.outputs.apk_sha256 }}\`."
           fi
