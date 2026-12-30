@@ -10,6 +10,8 @@ const updateListeners = new Set();
 let deferredInstallPrompt = null;
 let activeCheckPromise = null;
 let pendingUpdateReload = false;
+let pendingNativeCheckResolver = null;
+let pendingNativeCheckTimer = null;
 
 function detectPlatform() {
   if (typeof navigator === 'undefined') return 'desktop';
@@ -66,14 +68,26 @@ function computeInstallMode({ isStandaloneFile, isNativeApk, isStandalone }) {
   return 'browser';
 }
 
+function detectNativeUpdater() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return typeof window.SisifoAndroid?.checkAppUpdate === 'function'
+      && typeof window.SisifoAndroid?.downloadAndInstallUpdate === 'function';
+  } catch {
+    return false;
+  }
+}
+
 const isStandaloneFileInit = typeof window !== 'undefined' && Boolean(window.__SISIFO_TREINO_OFFLINE_BUNDLE__);
 const isNativeApkInit = detectNativeApk();
+const canNativeUpdateInit = detectNativeUpdater();
 const isStandaloneInit = detectStandalone();
 const platformInit = detectPlatform();
 
 const pwaState = {
   isStandaloneFile: isStandaloneFileInit,
   isNativeApk: isNativeApkInit,
+  canNativeUpdate: canNativeUpdateInit,
   swSupported: typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
   swRegistered: false,
   online: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
@@ -96,6 +110,8 @@ const pwaState = {
   builtAt: (typeof window !== 'undefined' && window.__SISIFO_TREINO_BUILT_AT__) || null,
   remoteVersion: null,
   remoteBuiltAt: null,
+  apkDownloadUrl: null,
+  apkDownloadProgress: 0,
   lastCheckedAt: null,
   registration: null
 };
@@ -212,21 +228,130 @@ function waitForWorkerInstalled(reg, timeoutMs = 20000) {
   });
 }
 
+function resolveNativeCheck(result) {
+  if (pendingNativeCheckTimer) {
+    clearTimeout(pendingNativeCheckTimer);
+    pendingNativeCheckTimer = null;
+  }
+  const fn = pendingNativeCheckResolver;
+  pendingNativeCheckResolver = null;
+  if (typeof fn === 'function') fn(result);
+}
+
+export function handleNativeUpdateEvent(payload) {
+  if (!payload || typeof payload !== 'object') return;
+  const type = String(payload.type || '');
+  const silent = Boolean(payload.silent);
+  const msg = String(payload.message || '');
+
+  if (type === 'update-available') {
+    const remoteVer = String(payload.remoteVersion || '').trim() || null;
+    const downloadUrl = String(payload.downloadUrl || '').trim() || null;
+    setPwaState({
+      updateAvailable: Boolean(downloadUrl),
+      updatePhase: downloadUrl ? 'ready' : 'idle',
+      remoteVersion: remoteVer,
+      apkDownloadUrl: downloadUrl,
+      apkDownloadProgress: 0,
+      lastCheckedAt: new Date().toISOString(),
+      statusMessage: msg || (remoteVer ? `Nova versão v${remoteVer} disponível.` : 'Nova versão disponível.')
+    });
+    resolveNativeCheck({ status: 'update-available', message: pwaState.statusMessage, version: remoteVer });
+    return;
+  }
+
+  if (type === 'up-to-date') {
+    setPwaState({
+      updateAvailable: false,
+      updatePhase: 'up-to-date',
+      apkDownloadUrl: null,
+      apkDownloadProgress: 0,
+      lastCheckedAt: new Date().toISOString(),
+      statusMessage: silent ? '' : (msg || 'Seu aplicativo já está na versão mais recente.')
+    });
+    resolveNativeCheck({ status: 'up-to-date', message: msg || 'Seu aplicativo já está na versão mais recente.' });
+    return;
+  }
+
+  if (type === 'downloading') {
+    const pct = Math.max(0, Math.min(100, Math.floor(Number(payload.progress) || 0)));
+    setPwaState({
+      updatePhase: 'downloading',
+      apkDownloadProgress: pct,
+      statusMessage: msg || `Baixando APK (${pct}%)...`
+    });
+    return;
+  }
+
+  if (type === 'installing') {
+    setPwaState({
+      updatePhase: 'applying',
+      apkDownloadProgress: 100,
+      statusMessage: msg || 'Abrindo instalador do Android...'
+    });
+    if (typeof document !== 'undefined') {
+      const onReturn = () => {
+        if (document.visibilityState !== 'visible') return;
+        document.removeEventListener('visibilitychange', onReturn);
+        if (pwaState.updatePhase === 'applying' && pwaState.updateAvailable) {
+          setPwaState({
+            updatePhase: 'ready',
+            apkDownloadProgress: 0,
+            statusMessage: 'Instalação não concluída. Toque novamente para instalar.'
+          });
+        }
+      };
+      document.addEventListener('visibilitychange', onReturn);
+    }
+    return;
+  }
+
+  if (type === 'permission-required') {
+    setPwaState({
+      updatePhase: 'ready',
+      statusMessage: msg || 'Permita instalar apps desconhecidos e volte para concluir.'
+    });
+    return;
+  }
+
+  if (type === 'error') {
+    setPwaState({
+      updatePhase: silent ? 'idle' : 'error',
+      apkDownloadProgress: 0,
+      statusMessage: silent ? '' : (msg || 'Não foi possível verificar atualizações agora.')
+    });
+    resolveNativeCheck({ status: 'error', message: msg || 'Não foi possível verificar atualizações agora.' });
+  }
+}
+
 /**
- * Aplica a atualização baixada garantindo flush síncrono de estado antes do reload.
+ * Aplica a atualização baixada garantindo flush síncrono de estado antes do reload ou instalação.
  * Nunca toca em IndexedDB ou localStorage.
  */
 export async function applyPWAUpdate() {
-  setPwaState({
-    updatePhase: 'applying',
-    statusMessage: 'Aplicando atualização e recarregando...'
-  });
-
   try {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('sisifo:before-update'));
     }
   } catch {}
+
+  if (pwaState.isNativeApk || detectNativeUpdater()) {
+    if (pwaState.apkDownloadUrl && typeof window !== 'undefined' && typeof window.SisifoAndroid?.downloadAndInstallUpdate === 'function') {
+      setPwaState({
+        updatePhase: 'downloading',
+        apkDownloadProgress: 0,
+        statusMessage: 'Iniciando download do APK...'
+      });
+      window.SisifoAndroid.downloadAndInstallUpdate(pwaState.apkDownloadUrl, pwaState.remoteVersion || '');
+      return true;
+    }
+    return false;
+  }
+
+  setPwaState({
+    updatePhase: 'applying',
+    statusMessage: 'Aplicando atualização e recarregando...'
+  });
 
   try {
     if (typeof sessionStorage !== 'undefined') {
@@ -240,7 +365,6 @@ export async function applyPWAUpdate() {
 
   if (reg?.waiting) {
     reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-    // Timeout de segurança: se controllerchange não disparar em 4s (ex.: outra aba aberta), força reload seguro
     setTimeout(async () => {
       if (!pendingUpdateReload) return;
       await clearAppStaticCachesOnly();
@@ -249,7 +373,6 @@ export async function applyPWAUpdate() {
     return true;
   }
 
-  // Fallback quando remoteVersion mudou sem reg.waiting disponível
   await clearAppStaticCachesOnly();
   if (typeof window !== 'undefined') {
     window.location.reload();
@@ -258,17 +381,64 @@ export async function applyPWAUpdate() {
 }
 
 /**
- * Busca atualizações de forma determinística (aguarda download do SW em `installing`).
- * Quando `autoApply: true`, aplica imediatamente se uma nova versão for encontrada.
+ * Busca atualizações de forma determinística (APK nativo via GitHub Releases ou SW local).
  */
-export async function checkForPWAUpdates({ autoApply = false } = {}) {
-  if (pwaState.isNativeApk) {
-    return { status: 'apk', message: 'Atualize instalando o novo arquivo .apk gerado nas GitHub Releases.' };
+export async function checkForPWAUpdates({ autoApply = false, silent = false } = {}) {
+  const canNative = detectNativeUpdater();
+  if (pwaState.isNativeApk || canNative) {
+    if (!canNative) {
+      return { status: 'apk', message: 'Atualize instalando o novo arquivo .apk gerado nas GitHub Releases.' };
+    }
+    if (pwaState.updatePhase === 'downloading' || pwaState.updatePhase === 'applying') {
+      return { status: 'busy', message: 'Atualização já em andamento.' };
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (!silent) {
+        setPwaState({
+          online: false,
+          updatePhase: 'offline',
+          statusMessage: 'Sem conexão com a internet no momento.'
+        });
+      }
+      return { status: 'offline', message: 'Sem conexão com a internet no momento.' };
+    }
+
+    if (!silent) {
+      setPwaState({
+        online: true,
+        canNativeUpdate: true,
+        updatePhase: 'checking',
+        statusMessage: 'Consultando nova release no GitHub...'
+      });
+    }
+
+    if (pendingNativeCheckResolver) {
+      resolveNativeCheck({ status: 'superseded', message: '' });
+    }
+
+    return new Promise((resolve) => {
+      pendingNativeCheckResolver = (res) => {
+        if (autoApply && res?.status === 'update-available') {
+          applyPWAUpdate();
+        }
+        resolve(res);
+      };
+      pendingNativeCheckTimer = setTimeout(() => {
+        resolveNativeCheck({ status: 'error', message: 'Tempo esgotado ao verificar atualizações.' });
+      }, 20000);
+
+      try {
+        window.SisifoAndroid.checkAppUpdate(Boolean(silent));
+      } catch {
+        resolveNativeCheck({ status: 'error', message: 'Não foi possível acionar o verificador nativo.' });
+      }
+    });
   }
+
   if (pwaState.isStandaloneFile) {
     return { status: 'standalone', message: 'Você está usando a cópia em arquivo único offline.' };
   }
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     setPwaState({
       online: false,
       updatePhase: 'offline',
@@ -389,6 +559,8 @@ export function initPWA() {
   generateAppleTouchIcon();
 
   if (typeof window !== 'undefined') {
+    window.__sisifoOnNativeUpdateEvent = handleNativeUpdateEvent;
+
     window.addEventListener('online', () => {
       setPwaState({
         online: true,
@@ -413,6 +585,17 @@ export function initPWA() {
         installMode: pwaState.isNativeApk ? 'apk' : 'installed'
       });
     });
+  }
+
+  if (pwaState.isNativeApk && detectNativeUpdater()) {
+    setPwaState({ canNativeUpdate: true });
+    // Checagem silenciosa em segundo plano ao abrir o APK com internet (sem alertas se offline)
+    setTimeout(() => {
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        checkForPWAUpdates({ silent: true }).catch(() => {});
+      }
+    }, 2500);
+    return;
   }
 
   if (pwaState.isStandaloneFile || pwaState.isNativeApk) return;

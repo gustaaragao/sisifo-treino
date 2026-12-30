@@ -28,7 +28,7 @@ import { clearStopwatches } from '../services/workout-session.js';
 import { playRestBeep, triggerVibration } from '../utils/feedback.js';
 import { esc, formatDateShort, formatNumber, formatTimeHM } from '../utils/format.js';
 import { uid } from '../utils/id.js';
-import { getPWAState, subscribePWA } from '../utils/pwa.js';
+import { applyPWAUpdate, checkForPWAUpdates, getPWAState, subscribePWA } from '../utils/pwa.js';
 import { convertWeight } from '../utils/workout-math.js';
 
 const REASON_LABELS = {
@@ -65,7 +65,7 @@ function openApkGuideModal() {
     <div class="detail-section" style="margin-bottom:14px;">
       <div style="font-weight:700;font-size:0.92rem;margin-bottom:4px;">Como atualizar no celular</div>
       <p class="text-xs text-muted" style="margin:0;line-height:1.45;">
-        Baixe o novo <code>sisifo-treino.apk</code> na página de <strong>Releases</strong> do GitHub e instale por cima. Seus treinos, fichas e histórico permanecem preservados quando assinado com a mesma keystore fixa.
+        Com o repositório público no GitHub, o próprio aplicativo verifica novas releases automaticamente (ou pelo botão <strong>Verificar atualização</strong> nesta tela), baixa o <code>sisifo-treino.apk</code> oficial e abre o instalador do Android mantendo seus treinos e histórico.
       </p>
     </div>
     <button type="button" class="btn btn-primary btn-block" data-modal-action="close">Entendi</button>
@@ -73,6 +73,26 @@ function openApkGuideModal() {
 }
 
 function renderAppInfoSummary(pwa) {
+  const isBusy = pwa.updatePhase === 'checking' || pwa.updatePhase === 'downloading' || pwa.updatePhase === 'applying';
+  let updateLabel = 'Verificar atualização';
+  let updateClass = 'btn-secondary';
+
+  if (pwa.updatePhase === 'checking') {
+    updateLabel = 'Verificando...';
+  } else if (pwa.updatePhase === 'downloading') {
+    updateLabel = pwa.apkDownloadProgress > 0
+      ? `Baixando APK (${pwa.apkDownloadProgress}%)...`
+      : 'Baixando APK...';
+  } else if (pwa.updatePhase === 'applying') {
+    updateLabel = 'Abrindo instalador...';
+    updateClass = 'btn-primary';
+  } else if (pwa.updateAvailable && pwa.updatePhase === 'ready') {
+    updateLabel = pwa.remoteVersion
+      ? `Atualizar para v${pwa.remoteVersion.replace(/^v/i, '')}`
+      : 'Instalar atualização';
+    updateClass = 'btn-primary';
+  }
+
   return `
     <div class="section-label">
       <span>Aplicativo</span>
@@ -82,6 +102,12 @@ function renderAppInfoSummary(pwa) {
       <span class="badge badge-primary">100% Offline</span>
       <span class="badge">${esc(getInstallModeLabel(pwa.installMode))}</span>
     </div>
+    ${pwa.canNativeUpdate ? `
+      <button type="button" class="btn ${updateClass} btn-sm btn-block mb-2" data-set-action="check-update" ${isBusy ? 'disabled' : ''}>
+        ${esc(updateLabel)}
+      </button>
+    ` : ''}
+    ${pwa.statusMessage ? `<div class="pwa-status-text text-xs text-muted mb-2" role="status" aria-live="polite">${esc(pwa.statusMessage)}</div>` : ''}
     <div class="btn-row">
       ${!pwa.isNativeApk && !pwa.isStandaloneFile ? `
         <a class="btn btn-secondary btn-sm" style="text-decoration:none;" href="./sisifo-treino-offline.html" download="sisifo-treino-offline.html">
@@ -516,6 +542,16 @@ export function mountSettingsView(container) {
           showToast('Estado restaurado com sucesso!');
         }
       });
+    } else if (act === 'check-update') {
+      const curPwa = getPWAState();
+      if (curPwa.updateAvailable && curPwa.updatePhase === 'ready') {
+        applyPWAUpdate();
+        return;
+      }
+      const res = await checkForPWAUpdates({ silent: false });
+      if (res?.message) {
+        showToast(res.message, res.status === 'error' || res.status === 'offline');
+      }
     } else if (act === 'apk-info') {
       openApkGuideModal();
     } else if (act === 'restore-default') {

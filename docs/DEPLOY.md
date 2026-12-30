@@ -4,7 +4,8 @@
 
 O aplicativo Android em `android/` usa **WebView nativa + `androidx.webkit.WebViewAssetLoader`** servindo o bundle compilado (`dist/`) diretamente de dentro do próprio APK (`assets/www/`):
 
-- **Zero dependência de hospedagem web:** nenhum site, servidor externo ou permissão `INTERNET` é usado.
+- **Zero dependência de hospedagem web:** o aplicativo funciona 100% offline na academia; a permissão `INTERNET` é usada exclusivamente pelo atualizador nativo (`ApkUpdater.java`) quando o usuário verifica ou baixa novas releases públicas no GitHub.
+- **Atualização online dentro do APK (`ApkUpdater.java`):** ao abrir o app com internet (ou tocar em **Verificar atualização** em Configurações), o APK consulta `releases/latest` do repositório público no GitHub, exibe o banner de atualização se houver versão mais nova, baixa `sisifo-treino.apk` validando domínio HTTPS do GitHub e abre o instalador nativo do Android via `FileProvider` + `REQUEST_INSTALL_PACKAGES`.
 - **Origem segura virtual (`https://appassets.androidplatform.net`):** permite ES Modules nativos, `IndexedDB`, `localStorage`, Web Audio e `FileProvider` offline.
 - **Ponte nativa (`window.SisifoAndroid`):**
   - Compartilhamento nativo de backups JSON/CSV (Google Drive, WhatsApp, Arquivos) via `FileProvider` + `Intent.ACTION_SEND`.

@@ -45,22 +45,36 @@ export class UpdateBannerElement extends HTMLElement {
     this.unsubscribe = subscribePWA((info) => {
       const versionKey = info.remoteVersion || 'waiting';
       this.currentVersionKey = versionKey;
+      const activePhase =
+        info.updatePhase === 'ready' ||
+        info.updatePhase === 'downloading' ||
+        info.updatePhase === 'applying';
       const shouldShow =
         info.updateAvailable &&
-        (info.updatePhase === 'ready' || info.updatePhase === 'applying') &&
+        activePhase &&
         this.dismissedVersion !== versionKey;
 
       this.banner.style.display = shouldShow ? 'flex' : 'none';
       if (!shouldShow) return;
 
       this.titleEl.innerHTML = info.remoteVersion
-        ? `Nova versão disponível <span class="tabular">(${esc(info.remoteVersion)})</span>`
+        ? `Nova versão disponível <span class="tabular">(v${esc(info.remoteVersion.replace(/^v/i, ''))})</span>`
         : 'Nova versão disponível';
 
+      const downloading = info.updatePhase === 'downloading';
       const applying = info.updatePhase === 'applying';
-      this.applyBtn.disabled = applying;
-      this.applyBtn.textContent = applying ? 'Aplicando...' : 'Atualizar';
-      this.dismissBtn.style.display = applying ? 'none' : 'inline-flex';
+      const busy = downloading || applying;
+      this.applyBtn.disabled = busy;
+      if (downloading) {
+        this.applyBtn.textContent = info.apkDownloadProgress > 0
+          ? `Baixando ${info.apkDownloadProgress}%`
+          : 'Baixando...';
+      } else if (applying) {
+        this.applyBtn.textContent = info.isNativeApk ? 'Instalando...' : 'Aplicando...';
+      } else {
+        this.applyBtn.textContent = 'Atualizar';
+      }
+      this.dismissBtn.style.display = busy ? 'none' : 'inline-flex';
     });
   }
 

@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.Settings;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -35,6 +36,8 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
+import org.json.JSONObject;
+
 public class MainActivity extends Activity {
 
     private static final String ASSETS_HOST = "appassets.androidplatform.net";
@@ -42,6 +45,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE_CHOOSER = 1001;
     private static final int REQ_SAVE_FILE = 1002;
     private static final int REQ_POST_NOTIFICATIONS = 1003;
+    private static final int REQ_UNKNOWN_SOURCES = 1004;
     private static final int REST_ALARM_REQ_CODE = 4101;
 
     private static volatile boolean foreground = false;
@@ -53,7 +57,9 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingSaveContent;
+    private File pendingInstallApk;
     private boolean askedNotificationPermission;
+    private final ApkUpdater apkUpdater = new ApkUpdater();
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -195,6 +201,16 @@ public class MainActivity extends Activity {
                     Toast.makeText(this, "Erro ao salvar arquivo.", Toast.LENGTH_SHORT).show();
                 }
             }
+        } else if (requestCode == REQ_UNKNOWN_SOURCES) {
+            File apk = pendingInstallApk;
+            pendingInstallApk = null;
+            if (apk != null && apk.exists()) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
+                    launchApkInstaller(apk);
+                } else {
+                    emitUpdateStatus("error", 0, "", "Permissão de instalação não concedida.");
+                }
+            }
         }
     }
 
@@ -241,12 +257,80 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         foreground = false;
+        apkUpdater.shutdown();
         if (webView != null) {
             webView.removeJavascriptInterface("SisifoAndroid");
             webView.destroy();
             webView = null;
         }
         super.onDestroy();
+    }
+
+    private void dispatchNativeUpdateJson(final JSONObject payload) {
+        if (payload == null) return;
+        final String jsonText = payload.toString()
+                .replace("\u2028", "\\u2028")
+                .replace("\u2029", "\\u2029");
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || webView == null) return;
+            webView.evaluateJavascript(
+                    "window.__sisifoOnNativeUpdateEvent && window.__sisifoOnNativeUpdateEvent(" + jsonText + ");",
+                    null
+            );
+        });
+    }
+
+    private void emitUpdateStatus(String type, int progress, String remoteVersion, String message) {
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("type", type);
+            obj.put("progress", progress);
+            obj.put("remoteVersion", remoteVersion != null ? remoteVersion : "");
+            obj.put("message", message != null ? message : "");
+            dispatchNativeUpdateJson(obj);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void launchApkInstaller(final File apkFile) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || apkFile == null || !apkFile.exists()) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                pendingInstallApk = apkFile;
+                emitUpdateStatus(
+                        "permission-required",
+                        100,
+                        "",
+                        "Permita 'Instalar apps desconhecidos' para o Sísifo Treino e volte para concluir."
+                );
+                try {
+                    Intent settingsIntent = new Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName())
+                    );
+                    startActivityForResult(settingsIntent, REQ_UNKNOWN_SOURCES);
+                } catch (Exception e) {
+                    pendingInstallApk = null;
+                    emitUpdateStatus("error", 0, "", "Não foi possível abrir as permissões de instalação.");
+                }
+                return;
+            }
+
+            try {
+                Uri apkUri = FileProvider.getUriForFile(
+                        MainActivity.this,
+                        getPackageName() + ".fileprovider",
+                        apkFile
+                );
+                Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                emitUpdateStatus("installing", 100, "", "Abrindo instalador do Android...");
+                startActivity(installIntent);
+            } catch (Exception e) {
+                emitUpdateStatus("error", 0, "", "Não foi possível abrir o instalador do APK.");
+            }
+        });
     }
 
     private void requestNotificationPermissionIfNeeded() {
@@ -506,6 +590,38 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return false;
             }
+        }
+
+        @JavascriptInterface
+        public boolean checkAppUpdate(final boolean silent) {
+            apkUpdater.checkForUpdate(BuildConfig.VERSION_NAME, silent, MainActivity.this::dispatchNativeUpdateJson);
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean downloadAndInstallUpdate(final String downloadUrl, final String remoteVersion) {
+            apkUpdater.downloadApk(
+                    MainActivity.this,
+                    downloadUrl,
+                    remoteVersion != null ? remoteVersion : "",
+                    new ApkUpdater.DownloadCallback() {
+                        @Override
+                        public void onProgress(int percent, String version) {
+                            emitUpdateStatus("downloading", percent, version, "Baixando APK (" + percent + "%)...");
+                        }
+
+                        @Override
+                        public void onDownloaded(File apkFile, String version) {
+                            launchApkInstaller(apkFile);
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            emitUpdateStatus("error", 0, remoteVersion, message);
+                        }
+                    }
+            );
+            return true;
         }
     }
 }

@@ -20,10 +20,11 @@ npm run android:prepare  # Copia dist/ e ícones para android/
 npm run test:e2e         # Testes E2E em Chrome headless (dist/ + HTML offline)
 ```
 
-## Instalação no Android
+## Instalação e atualização no Android
 
 1. Baixe `sisifo-treino.apk` na página de **Releases** do GitHub e instale no celular.
-2. Para atualizar preservando os dados no aparelho, instale o novo APK por cima (requer a mesma keystore fixa configurada nos Secrets do repositório) ou use o backup JSON em **Configurações**.
+2. Com o repositório público, o próprio aplicativo verifica automaticamente novas Releases ao abrir com internet (ou pelo botão **Verificar atualização** em Configurações), baixa o APK e abre o instalador do Android em 1 toque.
+3. Para que o Android atualize sempre por cima preservando seus dados locais, mantenha a mesma keystore fixa configurada nos Secrets do repositório.
 
 ## Documentação técnica
 
