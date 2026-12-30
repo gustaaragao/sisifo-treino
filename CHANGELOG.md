@@ -2,6 +2,14 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v1.2.0 (2026-12-30)
+
+> Alterações desde `v1.1.2`.
+
+### ✨ Novidades
+- **plans:** atualizar ficha padrão para PPL + Upper/Lower 5x (Low Volume) (`04f71a9`)
+- **catalog:** adicionar remada pronada alta e rosca martelo na polia ao catálogo (`0a8e6d1`)
+
 ## v1.1.2 (2026-12-30)
 
 > Alterações desde `v1.1.1`.
