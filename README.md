@@ -1,12 +1,15 @@
 # Sísifo Treino
 
-Diário pessoal de treinos de academia, mobile-first e 100% offline, empacotado como APK Android nativo (WebView com assets embutidos) e cópia extraível em HTML único. Feito em HTML, CSS e JavaScript Vanilla (ES Modules + Web Components), sem frameworks nem dependências npm.
+Diário pessoal de treinos de academia.
 
 ## Funcionalidades principais
 
-- **Modo treino:** registro rápido de carga/reps/tempo sem perda de foco, tipos de série (Normal, Aquecimento, Drop-set, Falha), gerador de aquecimento, calculadora de anilhas, RIR/RPE, notas fixadas por exercício, sugestão de sobrecarga progressiva, troca/adição de exercício no meio do treino, treino livre e cronômetro de descanso persistente com notificação nativa e tela acesa no Android.
+- **Modo treino:** registro rápido de carga/reps/tempo sem perda de foco, tipos de série (Normal, Aquecimento, Drop-set, Falha), gerador de aquecimento, calculadora de anilhas, RIR/RPE, notas fixadas por exercício, sugestão de sobrecarga progressiva, troca/adição de exercício no meio do treino, treino livre e cronômetro de descanso persistente com notificação nativa.
+
 - **Fichas e catálogo:** múltiplas fichas, reordenação por arraste, catálogo com 84 exercícios em português (guia passo a passo, animação SVG e mapa muscular).
+
 - **Histórico e evolução:** calendário mensal, streak semanal, volume semanal por músculo com mapa de calor interativo, gráficos SVG de 1RM estimado (Epley/Brzycki), carga e volume, quadro de recordes pessoais (PRs e Rep Maxes), peso/medidas corporais com média móvel de 7 dias e força relativa.
+
 - **Backup e portabilidade:** persistência dupla (`IndexedDB` + `localStorage`), cofre local de auto-snapshots, backup/mesclagem JSON e importação/exportação CSV compatível com Strong e Hevy.
 
 ## Comandos (Node >= 20)
