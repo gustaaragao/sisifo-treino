@@ -1,31 +1,101 @@
 /**
- * Gerenciador PWA e Auto-Atualização:
- * - Registra Service Worker (`./sw.js`) para uso 100% offline
- * - Verifica atualizações ao abrir e ao retornar de segundo plano
- * - Notifica a UI quando uma nova versão foi baixada e permite aplicar sem perder dados
+ * Gerenciador PWA, Instalação Nativa (WebAPK / iOS / TWA) e Auto-Atualização 1-Clique:
+ * - Mantém separação estrita entre versão instalada (`version`) e versão remota (`remoteVersion`)
+ * - Máquina de estados (`updatePhase`): idle | checking | downloading | ready | applying | up-to-date | offline | error
+ * - Aguarda `reg.installing -> installed` antes de ativar `SKIP_WAITING`
+ * - Nunca apaga IndexedDB nem localStorage durante atualizações
  */
 
 const updateListeners = new Set();
+let deferredInstallPrompt = null;
+let activeCheckPromise = null;
+let pendingUpdateReload = false;
+
+function detectPlatform() {
+  if (typeof navigator === 'undefined') return 'desktop';
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'desktop';
+}
+
+function detectStandalone() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return (
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.matchMedia?.('(display-mode: fullscreen)')?.matches ||
+      window.navigator?.standalone === true
+    );
+  } catch {
+    return false;
+  }
+}
+
+function detectTWA() {
+  if (typeof document === 'undefined') return false;
+  return Boolean(document.referrer && document.referrer.startsWith('android-app://'));
+}
+
+function computeInstallMode({ isStandaloneFile, isTWA, isStandalone }) {
+  if (isStandaloneFile) return 'standalone-file';
+  if (isTWA) return 'twa';
+  if (isStandalone) return 'installed';
+  return 'browser';
+}
+
+const isStandaloneFileInit = typeof window !== 'undefined' && Boolean(window.__SISIFO_TREINO_OFFLINE_BUNDLE__);
+const isTWAInit = detectTWA();
+const isStandaloneInit = detectStandalone();
+const platformInit = detectPlatform();
 
 const pwaState = {
-  isStandaloneFile: typeof window !== 'undefined' && Boolean(window.__SISIFO_TREINO_OFFLINE_BUNDLE__),
+  isStandaloneFile: isStandaloneFileInit,
   swSupported: typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
   swRegistered: false,
+  online: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  platform: platformInit,
+  isIOSSafari: typeof navigator !== 'undefined' &&
+    platformInit === 'ios' &&
+    /safari/i.test(navigator.userAgent || '') &&
+    !/crios|fxios|edgios/i.test(navigator.userAgent || ''),
+  isStandalone: isStandaloneInit,
+  isTWA: isTWAInit,
+  installMode: computeInstallMode({
+    isStandaloneFile: isStandaloneFileInit,
+    isTWA: isTWAInit,
+    isStandalone: isStandaloneInit
+  }),
+  canPromptInstall: false,
   updateAvailable: false,
+  updatePhase: 'idle',
+  statusMessage: '',
   version: (typeof window !== 'undefined' && window.__SISIFO_TREINO_VERSION__) || '1.0.0-dev',
   builtAt: (typeof window !== 'undefined' && window.__SISIFO_TREINO_BUILT_AT__) || null,
+  remoteVersion: null,
+  remoteBuiltAt: null,
+  lastCheckedAt: null,
   registration: null
 };
 
 function notifyPwaListeners() {
+  const snapshot = getPWAState();
   for (const fn of updateListeners) {
-    fn({ ...pwaState });
+    try {
+      fn(snapshot);
+    } catch {}
   }
+}
+
+function setPwaState(patch) {
+  Object.assign(pwaState, patch);
+  notifyPwaListeners();
 }
 
 export function subscribePWA(listener) {
   updateListeners.add(listener);
-  listener({ ...pwaState });
+  listener(getPWAState());
   return () => updateListeners.delete(listener);
 }
 
@@ -33,67 +103,295 @@ export function getPWAState() {
   return { ...pwaState };
 }
 
-export function applyPWAUpdate() {
-  const reg = pwaState.registration;
+async function queryActiveWorkerVersion() {
+  if (!pwaState.swSupported || !navigator.serviceWorker?.controller) return null;
+  return new Promise((resolve) => {
+    try {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => resolve(null), 1500);
+      channel.port1.onmessage = (ev) => {
+        clearTimeout(timer);
+        resolve(ev.data?.version || null);
+      };
+      navigator.serviceWorker.controller.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function clearAppStaticCachesOnly() {
+  try {
+    if (typeof caches === 'undefined') return;
+    const keys = await caches.keys();
+    await Promise.all(
+      keys
+        .filter((k) => k.startsWith('sisifo-treino-'))
+        .map((k) => caches.delete(k))
+    );
+  } catch {}
+}
+
+function waitForWorkerInstalled(reg, timeoutMs = 20000) {
+  return new Promise((resolve) => {
+    if (!reg) {
+      resolve(null);
+      return;
+    }
+    if (reg.waiting) {
+      resolve(reg.waiting);
+      return;
+    }
+
+    let settled = false;
+    const finish = (worker) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(worker);
+    };
+
+    const timer = setTimeout(() => finish(reg.waiting || null), timeoutMs);
+
+    const watchInstalling = (worker) => {
+      if (!worker) return;
+      setPwaState({
+        updatePhase: 'downloading',
+        statusMessage: 'Baixando nova versão para uso offline...'
+      });
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'installed') {
+          finish(reg.waiting || worker);
+        } else if (worker.state === 'activated') {
+          finish(worker);
+        } else if (worker.state === 'redundant') {
+          finish(null);
+        }
+      });
+    };
+
+    if (reg.installing) {
+      watchInstalling(reg.installing);
+      return;
+    }
+
+    const onUpdateFound = () => {
+      reg.removeEventListener('updatefound', onUpdateFound);
+      if (reg.installing) watchInstalling(reg.installing);
+    };
+    reg.addEventListener('updatefound', onUpdateFound);
+
+    // Se nenhum updatefound disparar em 1.5s, encerra espera silenciosamente
+    setTimeout(() => {
+      if (!reg.installing && !reg.waiting) {
+        reg.removeEventListener('updatefound', onUpdateFound);
+        finish(null);
+      }
+    }, 1500);
+  });
+}
+
+/**
+ * Aplica a atualização baixada garantindo flush síncrono de estado antes do reload.
+ * Nunca toca em IndexedDB ou localStorage.
+ */
+export async function applyPWAUpdate() {
+  setPwaState({
+    updatePhase: 'applying',
+    statusMessage: 'Aplicando atualização e recarregando...'
+  });
+
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sisifo:before-update'));
+    }
+  } catch {}
+
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem('sisifo_just_updated', pwaState.remoteVersion || pwaState.version || '1');
+    }
+  } catch {}
+
+  pendingUpdateReload = true;
+
+  const reg = pwaState.registration || (pwaState.swSupported ? await navigator.serviceWorker.getRegistration('./').catch(() => null) : null);
+
   if (reg?.waiting) {
     reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+    // Timeout de segurança: se controllerchange não disparar em 4s (ex.: outra aba aberta), força reload seguro
+    setTimeout(async () => {
+      if (!pendingUpdateReload) return;
+      await clearAppStaticCachesOnly();
+      window.location.reload();
+    }, 4000);
     return true;
   }
-  window.location.reload();
+
+  // Fallback quando remoteVersion mudou sem reg.waiting disponível
+  await clearAppStaticCachesOnly();
+  if (typeof window !== 'undefined') {
+    window.location.reload();
+  }
   return true;
 }
 
-export async function checkForPWAUpdates() {
+/**
+ * Busca atualizações de forma determinística (aguarda download do SW em `installing`).
+ * Quando `autoApply: true`, aplica imediatamente se uma nova versão for encontrada.
+ */
+export async function checkForPWAUpdates({ autoApply = false } = {}) {
   if (pwaState.isStandaloneFile) {
     return { status: 'standalone', message: 'Você está usando a cópia em arquivo único offline.' };
   }
-  if (!navigator.onLine) {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    setPwaState({
+      online: false,
+      updatePhase: 'offline',
+      statusMessage: 'Sem conexão com a internet no momento.'
+    });
     return { status: 'offline', message: 'Sem conexão com a internet no momento.' };
   }
 
-  try {
-    if (pwaState.registration) {
-      await pwaState.registration.update();
-      if (pwaState.registration.waiting) {
-        pwaState.updateAvailable = true;
-        notifyPwaListeners();
-        return { status: 'update-available', message: 'Nova versão pronta para instalar!' };
-      }
-    }
+  if (activeCheckPromise) return activeCheckPromise;
 
-    const resp = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (resp.ok) {
-      const remote = await resp.json();
-      if (remote.version && remote.version !== pwaState.version) {
-        pwaState.updateAvailable = true;
-        notifyPwaListeners();
-        return { status: 'update-available', message: `Nova versão (${remote.version}) disponível!` };
+  activeCheckPromise = (async () => {
+    setPwaState({
+      online: true,
+      updatePhase: 'checking',
+      statusMessage: 'Buscando alterações no servidor...'
+    });
+
+    try {
+      let reg = pwaState.registration;
+      if (!reg && pwaState.swSupported) {
+        reg = await navigator.serviceWorker.getRegistration('./').catch(() => null);
+        if (!reg && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+          reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => null);
+        }
+        if (reg) {
+          pwaState.registration = reg;
+          pwaState.swRegistered = true;
+        }
       }
+
+      // Consulta version.json remoto (sem cache) em paralelo com reg.update()
+      const remotePromise = fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+
+      const swUpdatePromise = reg ? reg.update().catch(() => null) : Promise.resolve(null);
+      const [remote] = await Promise.all([remotePromise, swUpdatePromise]);
+
+      if (remote?.version) pwaState.remoteVersion = remote.version;
+      if (remote?.builtAt) pwaState.remoteBuiltAt = remote.builtAt;
+      pwaState.lastCheckedAt = new Date().toISOString();
+
+      const hasRemoteDiff = Boolean(remote?.version && remote.version !== pwaState.version);
+
+      // Se já houver worker esperando ou instalando, aguarda conclusão do precache
+      let readyWorker = null;
+      if (reg) {
+        if (reg.waiting) {
+          readyWorker = reg.waiting;
+        } else if (reg.installing || hasRemoteDiff) {
+          readyWorker = await waitForWorkerInstalled(reg, hasRemoteDiff ? 20000 : 10000);
+          // Retry único se servidor anunciou versão nova mas SW ainda não havia detectado
+          if (!readyWorker && hasRemoteDiff) {
+            await new Promise((r) => setTimeout(r, 700));
+            await reg.update().catch(() => {});
+            readyWorker = await waitForWorkerInstalled(reg, 10000);
+          }
+        }
+      }
+
+      if (readyWorker || hasRemoteDiff) {
+        const labelVer = remote?.version ? ` (${remote.version})` : '';
+        setPwaState({
+          updateAvailable: true,
+          updatePhase: 'ready',
+          statusMessage: `Nova versão${labelVer} pronta para instalar!`
+        });
+        if (autoApply) {
+          await applyPWAUpdate();
+          return { status: 'applying', message: `Aplicando nova versão${labelVer}...` };
+        }
+        return { status: 'update-available', message: `Nova versão${labelVer} pronta para instalar!` };
+      }
+
+      setPwaState({
+        updateAvailable: false,
+        updatePhase: 'up-to-date',
+        statusMessage: 'Seu aplicativo já está na versão mais recente.'
+      });
+      return { status: 'up-to-date', message: 'Seu aplicativo já está na versão mais recente.' };
+    } catch {
+      setPwaState({
+        updatePhase: 'error',
+        statusMessage: 'Não foi possível verificar atualizações agora.'
+      });
+      return { status: 'error', message: 'Não foi possível verificar atualizações agora.' };
+    } finally {
+      activeCheckPromise = null;
     }
-    return { status: 'up-to-date', message: 'Seu aplicativo já está na versão mais recente.' };
-  } catch {
-    return { status: 'error', message: 'Não foi possível verificar atualizações agora.' };
-  }
+  })();
+
+  return activeCheckPromise;
 }
 
-async function loadLocalVersionMetadata() {
-  if (pwaState.isStandaloneFile) return;
+export async function promptPWAInstall() {
+  if (!deferredInstallPrompt) {
+    return { outcome: 'unavailable' };
+  }
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  setPwaState({ canPromptInstall: false });
   try {
-    const resp = await fetch('./version.json', { cache: 'no-cache' });
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data.version) pwaState.version = data.version;
-      if (data.builtAt) pwaState.builtAt = data.builtAt;
-      notifyPwaListeners();
+    promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice?.outcome === 'accepted') {
+      setPwaState({
+        isStandalone: true,
+        installMode: pwaState.isTWA ? 'twa' : 'installed'
+      });
     }
+    return { outcome: choice?.outcome || 'dismissed' };
   } catch {
-    // Offline ou ambiente sem version.json
+    return { outcome: 'error' };
   }
 }
 
 export function initPWA() {
   generateAppleTouchIcon();
-  loadLocalVersionMetadata();
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+      setPwaState({
+        online: true,
+        updatePhase: pwaState.updatePhase === 'offline' ? 'idle' : pwaState.updatePhase
+      });
+    });
+    window.addEventListener('offline', () => {
+      setPwaState({ online: false });
+    });
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      setPwaState({ canPromptInstall: true });
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const isTWA = detectTWA();
+      setPwaState({
+        canPromptInstall: false,
+        isStandalone: true,
+        isTWA,
+        installMode: isTWA ? 'twa' : 'installed'
+      });
+    });
+  }
 
   if (pwaState.isStandaloneFile) return;
 
@@ -103,10 +401,15 @@ export function initPWA() {
 
   if (!canRegisterSW) return;
 
+  // Só recarrega em controllerchange se já havia um controller anterior (evita reload espúrio na 1ª visita)
+  const hadInitialController = Boolean(navigator.serviceWorker.controller);
   let refreshing = false;
+
   navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadInitialController && !pendingUpdateReload) return;
     if (refreshing) return;
     refreshing = true;
+    pendingUpdateReload = false;
     window.location.reload();
   });
 
@@ -116,8 +419,16 @@ export function initPWA() {
       pwaState.registration = reg;
       pwaState.swRegistered = true;
 
+      // Se window.__SISIFO_TREINO_VERSION__ não foi injetada (ex.: dev local), lê do SW ativo
+      if (!window.__SISIFO_TREINO_VERSION__) {
+        const activeVer = await queryActiveWorkerVersion();
+        if (activeVer) pwaState.version = activeVer;
+      }
+
       if (reg.waiting && navigator.serviceWorker.controller) {
         pwaState.updateAvailable = true;
+        pwaState.updatePhase = 'ready';
+        pwaState.statusMessage = 'Nova versão pronta para instalar!';
       }
 
       reg.addEventListener('updatefound', () => {
@@ -125,8 +436,11 @@ export function initPWA() {
         if (!installing) return;
         installing.addEventListener('statechange', () => {
           if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-            pwaState.updateAvailable = true;
-            notifyPwaListeners();
+            setPwaState({
+              updateAvailable: true,
+              updatePhase: 'ready',
+              statusMessage: 'Nova versão pronta para instalar!'
+            });
           }
         });
       });
@@ -150,13 +464,16 @@ export function initPWA() {
 
 function generateAppleTouchIcon() {
   try {
+    const appleLink = document.getElementById('apple-touch-icon-link');
+    // Se já aponta para PNG estático real, não precisa gerar via canvas
+    if (appleLink && appleLink.getAttribute('href')?.endsWith('.png')) return;
+
     const canvas = document.createElement('canvas');
     canvas.width = 180;
     canvas.height = 180;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Fundo grafite + moldura cinza pedra
     ctx.fillStyle = '#09090b';
     ctx.fillRect(0, 0, 180, 180);
     ctx.fillStyle = '#141416';
@@ -165,7 +482,6 @@ function generateAppleTouchIcon() {
     ctx.lineWidth = 4;
     ctx.strokeRect(10, 10, 160, 160);
 
-    // Encosta íngreme
     ctx.beginPath();
     ctx.moveTo(20, 155);
     ctx.lineTo(150, 52);
@@ -176,56 +492,10 @@ function generateAppleTouchIcon() {
     ctx.fill();
 
     ctx.beginPath();
-    ctx.moveTo(20, 155);
-    ctx.lineTo(150, 52);
-    ctx.strokeStyle = '#71717a';
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // Rocha de Sísifo
-    ctx.beginPath();
     ctx.arc(109, 62, 24, 0, Math.PI * 2);
     ctx.fillStyle = '#d4d4d8';
     ctx.fill();
 
-    // Figura de Sísifo empurrando a rocha
-    ctx.strokeStyle = '#f4f4f5';
-    ctx.fillStyle = '#f4f4f5';
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    ctx.beginPath();
-    ctx.arc(75, 78, 7, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.moveTo(72, 87);
-    ctx.lineTo(60, 109);
-    ctx.stroke();
-
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(72, 89);
-    ctx.lineTo(88, 80);
-    ctx.lineTo(90, 72);
-    ctx.stroke();
-
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(60, 109);
-    ctx.lineTo(48, 123);
-    ctx.lineTo(42, 138);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(62, 109);
-    ctx.lineTo(73, 115);
-    ctx.lineTo(68, 126);
-    ctx.stroke();
-
-    const appleLink = document.getElementById('apple-touch-icon-link');
     if (appleLink) appleLink.href = canvas.toDataURL('image/png');
   } catch {}
 }

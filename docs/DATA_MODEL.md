@@ -17,7 +17,8 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
     "weightStep": 2.5,
     "defaultRest": 90,
     "soundEnabled": true,
-    "vibrationEnabled": true
+    "vibrationEnabled": true,
+    "lastBackupAt": null
   }
 }
 ```
@@ -39,13 +40,21 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
 
 ### `ExerciseTemplate` (Exercício planejado)
 - `id` (`string`): identificador único.
+- `catalogId` (`string`, opcional): referência estável a um item do catálogo embutido (`src/core/exercise-catalog.js`).
 - `name` (`string`): nome do exercício (usado como chave normalizada case-insensitive para histórico e PRs).
+- `primaryMuscle` (`string`, opcional): grupo muscular primário (ex.: `"chest"`, `"lats"`, `"quadriceps"`).
+- `secondaryMuscles` (`string[]`, opcional): grupos musculares secundários.
+- `equipment` (`string`, opcional): categoria de equipamento (ex.: `"barbell"`, `"dumbbell"`, `"cable"`, `"machine"`, `"none"`).
 - `type` (`"strength" | "timed"`): define se usa carga+repetições ou duração.
 - `sets` (`number`): quantidade planejada de séries (`>= 1`).
 - `reps` (`string`): faixa alvo de repetições ou duração (ex.: `"6-8"`, `"10 por perna"`, `"25-35 min"`).
 - `durationUnit` (`"s" | "min"`): unidade quando `type === "timed"`.
 - `rest` (`number`): tempo de descanso padrão em segundos.
 - `notes` (`string`): observações específicas.
+
+### Catálogo Embutido vs. `exerciseLibrary`
+- O catálogo curado (~82 exercícios em PT-BR com instruções passo a passo, dicas técnicas, grupos musculares, equipamento e padrão de animação SVG `movementId`) reside como constante estática read-only em `src/core/exercise-catalog.js`. Ele **não** é duplicado em `IndexedDB`/`localStorage` nem nos backups JSON.
+- `state.exerciseLibrary` persiste apenas exercícios usados/customizados pelo usuário e suas preferências (`defaultRest`, `type`, `durationUnit` e metadados opcionais). Em tempo de execução, `getMergedExerciseLibrary()` e `resolveExerciseMetadata()` (`src/utils/catalog-query.js`) combinam os dois sem quebrar históricos ou backups v1.
 
 ### `WorkoutSession` (Sessão concluída) e `ActiveSession` (Sessão em andamento)
 - `id`, `workoutId`, `workoutName`, `startedAt` (`ISOString`), `unit` (`"kg" | "lb"`), `notes`.
@@ -60,15 +69,21 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
     - `completed` (`boolean`): se a série foi concluída.
     - `prWeight`, `prReps`, `prDuration` (`boolean`): flags de recorde pessoal batido nesta série.
 
-### `BackupPayload` (Exportação/Importação JSON)
+### `BackupPayload` (Exportação/Importação JSON v2)
 ```json
 {
   "app": "Sísifo Treino",
-  "exportedAt": "2026-12-06T12:00:00.000Z",
+  "schemaVersion": 2,
+  "exportedAt": "2026-12-30T12:00:00.000Z",
+  "summary": { "plans": 1, "sessions": 12 },
   "data": { /* AppState */ }
 }
 ```
-> `parseBackupJSON()` aceita tanto o envelope `{ data: AppState }` quanto um objeto `AppState` direto, validando a existência de `plans` não vazio.
+> `parseBackupJSON()` aceita envelope v1/v2 (`{ data: AppState }`), `AppState` direto, UTF-8 BOM e texto com mensagens ao redor (ex.: colado do WhatsApp). A importação suporta **Mesclar** (`mergeBackupState`, preservando histórico e fichas editadas) ou **Substituir tudo**.
+
+### Cofre Local de Auto-Snapshots (`IndexedDB v2` — store `snapshots`)
+- Além do object store principal `kv` (`state`), o banco `SisifoTreinoDB` (v2) mantém o store `snapshots` (`keyPath: "id"`, índice `by_createdAt`) com retenção automática dos últimos **`8` pontos de restauração** (e fallback em `localStorage` chave `sisifo_treino_snapshots_v1` se IndexedDB estiver indisponível).
+- Gatilhos automáticos: conclusão de treino (`workout_finish`), antes de importar backup (`before_import`), antes de restaurar snapshot (`before_restore`) e antes de apagar todos os dados (`before_wipe`, preservando os snapshots para desfazer exclusão acidental).
 
 ## 3. Regras de Negócio e Invariantes
 

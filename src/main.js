@@ -1,6 +1,8 @@
 import './components/bottom-nav.js';
+import './components/exercise-demo.js';
 import './components/line-chart.js';
 import './components/modal-dialog.js';
+import './components/muscle-map.js';
 import './components/rest-timer-bar.js';
 import './components/toast-stack.js';
 import './components/update-banner.js';
@@ -9,6 +11,7 @@ import './components/week-strip.js';
 import { TABS } from './core/constants.js';
 import { storage } from './core/storage.js';
 import { store } from './core/store.js';
+import { showToast } from './components/toast-stack.js';
 import { initPWA } from './utils/pwa.js';
 import { mountHistoryView } from './views/history-view.js';
 import { mountHomeView } from './views/home-view.js';
@@ -53,7 +56,20 @@ async function bootstrap() {
     }
   });
 
+  window.addEventListener('sisifo:before-update', () => {
+    storage.save(store.state);
+  });
+
   await store.init();
+
+  try {
+    const updatedVer = sessionStorage.getItem('sisifo_just_updated');
+    if (updatedVer) {
+      sessionStorage.removeItem('sisifo_just_updated');
+      const label = updatedVer !== '1' ? ` (${updatedVer})` : '';
+      showToast(`App atualizado${label}! Seus treinos foram mantidos.`);
+    }
+  } catch {}
 }
 
 bootstrap();

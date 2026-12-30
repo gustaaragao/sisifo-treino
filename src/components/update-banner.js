@@ -1,39 +1,66 @@
+import { esc } from '../utils/format.js';
 import { applyPWAUpdate, subscribePWA } from '../utils/pwa.js';
 
 /**
  * Web Component <app-update-banner>
- * Aparece discretamente no topo quando o Service Worker baixa uma nova versão da Vercel.
+ * Aparece discretamente no topo quando o Service Worker termina de baixar uma nova versão.
  */
 export class UpdateBannerElement extends HTMLElement {
   connectedCallback() {
-    this.dismissed = false;
+    this.dismissedVersion = null;
+    this.currentVersionKey = null;
+
     this.innerHTML = `
       <div class="update-banner" role="status" aria-live="polite" style="display:none;">
         <div class="update-banner-text">
-          <strong>Nova versão disponível</strong>
+          <strong id="ub-title">Nova versão disponível</strong>
           <span class="text-xs text-muted">Seus treinos e histórico serão mantidos.</span>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button type="button" class="btn btn-primary btn-sm" data-update-action="apply">Atualizar</button>
-          <button type="button" class="btn-icon" data-update-action="dismiss" aria-label="Dispensar aviso">✕</button>
+          <button type="button" class="btn btn-primary btn-sm" id="ub-apply-btn" data-update-action="apply">Atualizar</button>
+          <button type="button" class="btn-icon" id="ub-dismiss-btn" data-update-action="dismiss" aria-label="Dispensar aviso">✕</button>
         </div>
       </div>
     `;
 
     this.banner = this.querySelector('.update-banner');
+    this.titleEl = this.querySelector('#ub-title');
+    this.applyBtn = this.querySelector('#ub-apply-btn');
+    this.dismissBtn = this.querySelector('#ub-dismiss-btn');
+
     this.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-update-action]');
       if (!btn) return;
       if (btn.dataset.updateAction === 'apply') {
+        this.applyBtn.disabled = true;
+        this.applyBtn.textContent = 'Aplicando...';
+        this.dismissBtn.style.display = 'none';
         applyPWAUpdate();
       } else if (btn.dataset.updateAction === 'dismiss') {
-        this.dismissed = true;
+        this.dismissedVersion = this.currentVersionKey || 'waiting';
         this.banner.style.display = 'none';
       }
     });
 
     this.unsubscribe = subscribePWA((info) => {
-      this.banner.style.display = info.updateAvailable && !this.dismissed ? 'flex' : 'none';
+      const versionKey = info.remoteVersion || 'waiting';
+      this.currentVersionKey = versionKey;
+      const shouldShow =
+        info.updateAvailable &&
+        (info.updatePhase === 'ready' || info.updatePhase === 'applying') &&
+        this.dismissedVersion !== versionKey;
+
+      this.banner.style.display = shouldShow ? 'flex' : 'none';
+      if (!shouldShow) return;
+
+      this.titleEl.innerHTML = info.remoteVersion
+        ? `Nova versão disponível <span class="tabular">(${esc(info.remoteVersion)})</span>`
+        : 'Nova versão disponível';
+
+      const applying = info.updatePhase === 'applying';
+      this.applyBtn.disabled = applying;
+      this.applyBtn.textContent = applying ? 'Aplicando...' : 'Atualizar';
+      this.dismissBtn.style.display = applying ? 'none' : 'inline-flex';
     });
   }
 

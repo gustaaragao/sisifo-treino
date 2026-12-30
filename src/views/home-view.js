@@ -4,7 +4,23 @@ import { getModal } from '../components/modal-dialog.js';
 import { showToast } from '../components/toast-stack.js';
 import { startSessionNow } from '../services/workout-session.js';
 import { esc, formatClock, formatDateFull, formatVolume } from '../utils/format.js';
+import { getPWAState, promptPWAInstall } from '../utils/pwa.js';
 import { computeSessionStats, computeWeeklySummary } from '../utils/workout-math.js';
+
+const INSTALL_DISMISS_KEY = 'sisifo_install_dismissed_at';
+const INSTALL_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+
+function shouldShowInstallBanner(activeSession) {
+  if (activeSession) return false;
+  const pwa = getPWAState();
+  if (pwa.installMode !== 'browser') return false;
+  if (!pwa.canPromptInstall && pwa.platform !== 'ios') return false;
+  try {
+    const dismissedAt = Number(localStorage.getItem(INSTALL_DISMISS_KEY) || 0);
+    if (dismissedAt && Date.now() - dismissedAt < INSTALL_DISMISS_MS) return false;
+  } catch {}
+  return true;
+}
 
 export function promptAndStartWorkout(workoutId) {
   const workout = store.getWorkouts().find((w) => w.id === workoutId);
@@ -135,6 +151,20 @@ export function mountHomeView(container) {
     </div>
   `;
 
+  const showInstallPromo = shouldShowInstallBanner(activeSession);
+  const installPromoHtml = showInstallPromo ? `
+    <section class="install-promo-card" aria-label="Instalar aplicativo">
+      <div style="min-width:0;flex:1;">
+        <div style="font-weight:700;font-size:0.9rem;">Instalar Sísifo Treino no celular</div>
+        <div class="text-xs text-muted">Abre em tela cheia, 100% offline e atualiza em 1 toque.</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button type="button" class="btn btn-primary btn-sm" data-home-action="install-app">Instalar</button>
+        <button type="button" class="btn-icon" data-home-action="dismiss-install" aria-label="Dispensar">✕</button>
+      </div>
+    </section>
+  ` : '';
+
   container.innerHTML = `
     <header class="page-header">
       <div class="brand-header">
@@ -157,6 +187,7 @@ export function mountHomeView(container) {
       </div>
     </header>
 
+    ${installPromoHtml}
     ${activeBannerHtml}
     ${todayCardHtml}
 
@@ -200,13 +231,28 @@ export function mountHomeView(container) {
     };
   }
 
-  const onClick = (e) => {
+  const onClick = async (e) => {
     const btn = e.target.closest('[data-home-action]');
     if (!btn) return;
     const act = btn.dataset.homeAction;
     if (act === 'start') promptAndStartWorkout(btn.dataset.id);
     else if (act === 'resume') store.setUI({ tab: TABS.WORKOUT });
     else if (act === 'go-plans') store.setUI({ tab: TABS.PLANS });
+    else if (act === 'install-app') {
+      const pwa = getPWAState();
+      if (pwa.canPromptInstall) {
+        const res = await promptPWAInstall();
+        if (res.outcome === 'accepted') showToast('Sísifo Treino instalado!');
+        store.notify('ui');
+      } else {
+        store.setUI({ tab: TABS.SETTINGS });
+      }
+    } else if (act === 'dismiss-install') {
+      try {
+        localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
+      } catch {}
+      store.notify('ui');
+    }
   };
 
   container.addEventListener('click', onClick);

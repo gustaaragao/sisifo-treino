@@ -54,6 +54,7 @@ class AppStore {
       this.state = createDefaultState();
       storage.save(this.state);
     }
+    storage.requestPersistence().catch(() => {});
     this.notify('init');
   }
 
@@ -97,13 +98,22 @@ class AppStore {
     const name = (ex.name || '').trim();
     if (!name) return;
     const key = name.toLowerCase();
+    const idx = this.state.exerciseLibrary.findIndex((item) => item.name.toLowerCase() === key);
+    const prev = idx >= 0 ? this.state.exerciseLibrary[idx] : {};
     const entry = {
+      ...prev,
       name,
       type: ex.type === 'timed' ? 'timed' : 'strength',
       durationUnit: ex.durationUnit === 'min' ? 'min' : 's',
-      defaultRest: Number(ex.rest) || this.state.settings.defaultRest || 90
+      defaultRest: Number(ex.rest ?? ex.defaultRest) || prev.defaultRest || this.state.settings.defaultRest || 90
     };
-    const idx = this.state.exerciseLibrary.findIndex((item) => item.name.toLowerCase() === key);
+    if (ex.catalogId) entry.catalogId = ex.catalogId;
+    if (ex.primaryMuscle) entry.primaryMuscle = ex.primaryMuscle;
+    if (Array.isArray(ex.secondaryMuscles) && ex.secondaryMuscles.length) {
+      entry.secondaryMuscles = ex.secondaryMuscles;
+    }
+    if (ex.equipment) entry.equipment = ex.equipment;
+
     if (idx >= 0) {
       this.state.exerciseLibrary[idx] = entry;
     } else {
@@ -113,7 +123,11 @@ class AppStore {
   }
 
   async resetAll() {
-    await storage.clearAll();
+    await storage.saveSnapshot(this.state, {
+      reason: 'before_wipe',
+      label: 'Antes de apagar tudo'
+    }).catch(() => {});
+    await storage.clearAll({ keepSnapshots: true });
     this.state = createDefaultState();
     this.ui.editingWorkoutId = null;
     this.ui.selectedProgressExercise = '';

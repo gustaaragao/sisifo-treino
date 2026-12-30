@@ -1,4 +1,5 @@
 import { TABS } from '../core/constants.js';
+import { storage } from '../core/storage.js';
 import { store } from '../core/store.js';
 import { roundClean } from '../utils/format.js';
 import { uid } from '../utils/id.js';
@@ -86,7 +87,7 @@ export function buildActiveSessionFromWorkout(workout) {
       }
     }
 
-    return {
+    const sessionEx = {
       exerciseId: ex.id,
       name: ex.name,
       type: ex.type === 'timed' ? 'timed' : 'strength',
@@ -96,6 +97,13 @@ export function buildActiveSessionFromWorkout(workout) {
       notes: ex.notes || '',
       sets
     };
+    if (ex.catalogId) sessionEx.catalogId = ex.catalogId;
+    if (ex.primaryMuscle) sessionEx.primaryMuscle = ex.primaryMuscle;
+    if (Array.isArray(ex.secondaryMuscles) && ex.secondaryMuscles.length) {
+      sessionEx.secondaryMuscles = ex.secondaryMuscles;
+    }
+    if (ex.equipment) sessionEx.equipment = ex.equipment;
+    return sessionEx;
   });
 
   return {
@@ -231,6 +239,10 @@ export function commitFinishedSession() {
   restTimer.stop();
   store.ui.tab = TABS.HISTORY;
   store.persist({ render: true, reason: 'session-finish' });
+  storage.saveSnapshot(store.state, {
+    reason: 'workout_finish',
+    label: `Após ${saved.workoutName}`
+  }).catch(() => {});
   return saved;
 }
 
