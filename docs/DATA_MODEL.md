@@ -22,10 +22,13 @@ Este documento descreve o esquema persistido **localmente no celular Android** (
     "keepScreenOn": true,
     "soundEnabled": true,
     "vibrationEnabled": true,
-    "lastBackupAt": null
+    "lastBackupAt": null,
+    "onboardingCompleted": false
   }
 }
 ```
+
+- `settings.onboardingCompleted` (`boolean`, default `false`): indica se o usuário já concluiu, pulou ou dispensou o Getting Started interativo (tour guiado). Na migração de estados legados em `normalizeState()`, quando ausente (`undefined`), assume `true` se já existirem sessões salvas em `sessions` (evitando exibir o banner para usuários antigos) e `false` para novos usuários.
 
 ## 2. Entidades
 

@@ -184,7 +184,8 @@ export function createDefaultState() {
       keepScreenOn: true,
       soundEnabled: true,
       vibrationEnabled: true,
-      lastBackupAt: null
+      lastBackupAt: null,
+      onboardingCompleted: false
     }
   };
 }
