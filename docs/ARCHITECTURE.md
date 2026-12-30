@@ -2,11 +2,12 @@
 
 ## 1. Visão Geral em Camadas
 
-O projeto adota uma arquitetura modular em **camadas unidirecionais** usando **ES Modules nativos** e **Web Components** (Light DOM), sem frameworks nem etapas de transpilação.
+O projeto adota uma arquitetura modular em **camadas unidirecionais** usando **ES Modules nativos** e **Web Components** (Light DOM), sem frameworks nem etapas de transpilação, empacotada dentro de um **APK Android 100% offline** (`android/`).
 
 ```mermaid
 flowchart TD
-  HTML["index.html (Shell + Web Components)"] --> MAIN["src/main.js (Bootstrap & Router)"]
+  APK["Android WebView + WebViewAssetLoader (android/)"] --> HTML["index.html (Shell + Web Components)"]
+  HTML --> MAIN["src/main.js (Bootstrap & Router)"]
   MAIN --> VIEWS["src/views/* (Telas com mount/cleanup)"]
   MAIN --> WC["src/components/* (Web Components & Modais)"]
   VIEWS --> WC
@@ -21,9 +22,10 @@ flowchart TD
 ### Responsabilidade de cada camada
 | Camada | Pasta | Responsabilidade | Regra de dependência |
 | :--- | :--- | :--- | :--- |
+| **Android Shell** | `android/` | WebView nativa, `WebViewAssetLoader` local e ponte `SisifoAndroid` (share/save/vibrate). | Não contém lógica de negócio de treino. |
 | **Core** | `src/core/` | Constantes, dados iniciais, persistência e estado reativo (`store`). | Não depende de `views` nem `components`. |
-| **Utils** | `src/utils/` | Funções puras (formatação, matemática de treino, PRs, áudio/vibração, PWA). | Preferencialmente puras e sem estado global. |
-| **Services** | `src/services/` | Regras de negócio stateful (sessão ativa, cronômetro de descanso, backup JSON). | Pode usar `core` e `utils`; não manipula DOM diretamente. |
+| **Utils** | `src/utils/` | Funções puras (formatação, matemática de treino, PRs, áudio/vibração, ambiente). | Preferencialmente puras e sem estado global. |
+| **Services** | `src/services/` | Regras de negócio stateful (sessão ativa, cronômetro de descanso, backup JSON/CSV). | Pode usar `core` e `utils`; não manipula DOM diretamente. |
 | **Components** | `src/components/` | Web Components (`<app-*>`) e modais reutilizáveis. | Encapsulam marcação e interação própria. |
 | **Views** | `src/views/` | Telas completas (`home`, `workout`, `plans`, `history`, `settings`). | Compoem componentes/services e retornam `cleanup()`. |
 
@@ -39,37 +41,13 @@ flowchart TD
 
 ## 3. Persistência Offline e Resiliência
 
-- **Armazenamento primário:** `IndexedDB` (`SisifoTreinoDB`, store `kv`, chave `state`) para suportar anos de histórico sem atingir limites de quota pequenos.
-- **Espelho síncrono e fallback:** `localStorage` (`sisifo_treino_state_v1`, com migração automática da chave legada `meus_treinos_app_state_v1`) dentro de blocos `try/catch`. Garante gravação síncrona no evento `visibilitychange` caso o sistema operacional mobile encerre a aba em segundo plano.
-- **Backup portátil:** exportação e importação em JSON validado (`src/services/backup.js`).
+- **Armazenamento primário:** `IndexedDB` (`SisifoTreinoDB` v2: stores `kv` + `snapshots` com retenção de 8 pontos) para suportar anos de histórico sem atingir limites de quota pequenos.
+- **Espelho síncrono e fallback:** `localStorage` (`sisifo_treino_state_v1`, com migração automática da chave legada `meus_treinos_app_state_v1`) dentro de blocos `try/catch`. Garante gravação síncrona no evento `visibilitychange` caso o Android encerre o app em segundo plano.
+- **Backup portátil:** exportação/compartilhamento nativo em JSON/CSV (`src/services/backup.js` integrado à ponte `window.SisifoAndroid`).
 
-## 4. Estratégia de Atualização Offline no Celular (PWA + Vercel)
+## 4. Empacotamento APK Android 100% Offline
 
-Quando instalado no celular a partir da URL da Vercel, o app funciona 100% offline via Service Worker (`sw.js`) e se **atualiza automaticamente** sempre que uma nova versão vai ao ar:
-
-```mermaid
-sequenceDiagram
-  participant User as Celular (PWA Instalado)
-  participant SW as Service Worker (sw.js)
-  participant Vercel as Vercel Edge (no-cache em sw.js/version.json)
-
-  User->>SW: Abre app / volta do segundo plano
-  SW->>Vercel: Verifica novo sw.js (e version.json)
-  alt Há nova versão publicada
-    Vercel-->>SW: Novo sw.js (CACHE_NAME atualizado pelo build)
-    SW->>Vercel: Precache de todos os arquivos da nova versão
-    SW-->>User: Dispara evento de atualização disponível
-    alt Sem treino ativo em andamento
-      User->>SW: Exibe banner "Atualizar agora" (ou aplica ao clicar)
-      SW->>SW: skipWaiting() + limpa caches antigos
-      SW-->>User: Recarrega com nova versão (dados preservados no IndexedDB)
-    end
-  else Sem internet (modo avião / academia)
-    SW-->>User: Serve todos os arquivos instantaneamente do Cache Storage
-  end
-```
-
-### Extração de arquivo único offline (`sisifo-treino-offline.html`)
-Além do PWA instalável em `https://sisifo-treino.vercel.app`, o script `scripts/build-offline.mjs` empacota todo o projeto (CSS + módulos ES + ícones) em um **único arquivo HTML autossuficiente** (`dist/sisifo-treino-offline.html`):
-- Gerado automaticamente em todo build (`npm run build`), publicado junto na Vercel (acessível em Ajustes → "Baixar cópia offline (.html)") e anexado como artefato no GitHub Actions.
-- Usa a **mesma estrutura de dados e backup JSON**, permitindo migrar dados livremente entre o PWA da Vercel e o arquivo local.
+1. `npm run build` gera o bundle estático em `dist/` com versão injetada (`window.__SISIFO_TREINO_VERSION__`) e também a cópia em arquivo único (`dist/sisifo-treino-offline.html`).
+2. `npm run android:prepare` copia `dist/` para `android/app/src/main/assets/www/` e os ícones PNG para `android/app/src/main/res/`.
+3. O Gradle compila o projeto nativo em `android/` e o `MainActivity.java` serve os arquivos localmente via `WebViewAssetLoader` em `https://appassets.androidplatform.net/assets/www/index.html` com MIME types estritos para ES Modules (`text/javascript`) e sem permissão `INTERNET`.
+4. Ao instalar uma versão nova do APK assinada com a mesma keystore, o Android atualiza apenas os assets embutidos e preserva intactos o `IndexedDB` e o `localStorage` do usuário.

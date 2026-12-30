@@ -1,5 +1,4 @@
 export const APP_NAME = 'Sísifo Treino';
-export const APP_DOMAIN = 'sisifo-treino.vercel.app';
 export const APP_STORAGE_KEY = 'sisifo_treino_state_v1';
 export const APP_SNAPSHOTS_FALLBACK_KEY = 'sisifo_treino_snapshots_v1';
 export const LEGACY_STORAGE_KEY = 'meus_treinos_app_state_v1';

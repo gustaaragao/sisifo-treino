@@ -17,7 +17,7 @@ function resolveBuildVersion() {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const base = pkg.version || '1.0.0';
 
-  const envSha = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || '';
+  const envSha = process.env.GITHUB_SHA || '';
   if (envSha) return `${base}+${envSha.slice(0, 7)}`;
 
   try {
@@ -50,11 +50,8 @@ function runBuild() {
   fs.rmSync(DIST, { recursive: true, force: true });
   fs.mkdirSync(DIST, { recursive: true });
 
-  // 1) Copia arquivos estáticos do PWA modular para dist/
+  // 1) Copia arquivos estáticos do app para dist/
   const entriesToCopy = ['manifest.webmanifest', 'assets', 'styles', 'src'];
-  if (fs.existsSync(path.join(ROOT, '.well-known'))) {
-    entriesToCopy.push('.well-known');
-  }
   for (const item of entriesToCopy) {
     copyRecursive(path.join(ROOT, item), path.join(DIST, item));
   }
@@ -98,7 +95,7 @@ function runBuild() {
 
   console.log(`Build Sísifo Treino concluído com sucesso!`);
   console.log(`- Versão: ${version}`);
-  console.log(`- Saída Vercel: dist/ (https://sisifo-treino.vercel.app)`);
+  console.log(`- Saída web/assets APK: dist/`);
   console.log(`- Cópia offline única: dist/sisifo-treino-offline.html (${(offline.bytes / 1024).toFixed(1)} KB)`);
 }
 

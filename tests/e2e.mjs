@@ -177,16 +177,16 @@ async function testDistPWA() {
         const injectedVersion = window.__SISIFO_TREINO_VERSION__ || null;
         const snapshotItems = document.querySelectorAll("#snapshots-list-wrap .snapshot-item").length;
         const hasShareBackupBtn = Boolean(document.querySelector("[data-set-action=share-backup]"));
-        const hasUpdateBtn = Boolean(document.querySelector("[data-set-action=check-update]"));
+        const hasApkInfoBtn = Boolean(document.querySelector("[data-set-action=apk-info]"));
 
         return {
           definedAll, hasDemoSvg, hasMuscleMapSvg, catalogItemsCount,
           swRegistered: Boolean(swReg), offlineHref, versionBadge,
-          injectedVersion, snapshotItems, hasShareBackupBtn, hasUpdateBtn
+          injectedVersion, snapshotItems, hasShareBackupBtn, hasApkInfoBtn
         };
       })()`);
 
-      console.log('E2E [dist/ PWA]:', JSON.stringify(res));
+      console.log('E2E [dist/ web]:', JSON.stringify(res));
       if (
         !res.definedAll ||
         !res.hasDemoSvg ||
@@ -196,10 +196,10 @@ async function testDistPWA() {
         !res.injectedVersion ||
         res.snapshotItems < 1 ||
         !res.hasShareBackupBtn ||
-        !res.hasUpdateBtn ||
+        !res.hasApkInfoBtn ||
         res.offlineHref !== './sisifo-treino-offline.html'
       ) {
-        throw new Error(`Falha no E2E dist/ PWA: ${JSON.stringify(res)}`);
+        throw new Error(`Falha no E2E dist/: ${JSON.stringify(res)}`);
       }
     });
 

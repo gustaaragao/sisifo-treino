@@ -28,10 +28,10 @@ jobs:
       - name: Executar testes unitários
         run: npm test
 
-      - name: Gerar build Vercel (dist/) e cópia offline única
-        run: npm run build
+      - name: Gerar build (dist/), preparar assets Android e cópia offline única
+        run: npm run build && npm run android:prepare
 
-      - name: Executar testes E2E (PWA dist/ + arquivo único offline via file://)
+      - name: Executar testes E2E (dist/ + arquivo único offline via file://)
         run: npm run test:e2e
 
       - name: Publicar cópia offline (.html) como artefato do workflow

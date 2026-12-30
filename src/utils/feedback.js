@@ -29,6 +29,13 @@ export function playRestBeep() {
 
 export function triggerVibration(pattern = [220, 100, 220, 100, 320]) {
   try {
+    if (typeof window !== 'undefined' && typeof window.SisifoAndroid?.vibrate === 'function') {
+      const csv = Array.isArray(pattern) ? pattern.join(',') : String(pattern || 220);
+      if (window.SisifoAndroid.vibrate(csv)) return true;
+    }
+  } catch {}
+
+  try {
     if (navigator.vibrate) {
       navigator.vibrate(pattern);
       return true;

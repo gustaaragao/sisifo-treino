@@ -19,7 +19,7 @@ on:
           - minor
           - major
       build_apk:
-        description: "Gerar e anexar APK Android (TWA) na Release"
+        description: "Gerar e anexar APK Android offline na Release"
         type: boolean
         required: false
         default: true
@@ -54,7 +54,7 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Validar lint, SW e testes unitários
+      - name: Validar lint, sintaxe e testes unitários
         run: npm run lint:check && npm test
 
       - name: Calcular próxima versão SemVer e changelog
@@ -66,7 +66,7 @@ jobs:
             --github-output "$GITHUB_OUTPUT"
 
   prepare-release:
-    name: Versionar, taguear e empacotar PWA/Offline
+    name: Versionar, taguear e validar build offline
     needs: plan
     if: needs.plan.outputs.should_release == 'true'
     runs-on: ubuntu-latest
@@ -83,7 +83,7 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Aplicar bump em package.json, twa-manifest.json e CHANGELOG.md
+      - name: Aplicar bump em package.json e CHANGELOG.md
         run: |
           BUMP="${{ github.event.inputs.bump || 'auto' }}"
           mkdir -p "${RUNNER_TEMP}/release-out"
@@ -97,7 +97,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add package.json twa-manifest.json CHANGELOG.md
+          git add package.json CHANGELOG.md
           if ! git diff --cached --quiet; then
             git commit -m "chore(release): ${TAG} [skip ci]"
           fi
@@ -111,15 +111,16 @@ jobs:
           git push origin main
           git push origin "refs/tags/${TAG}" --force
 
-      - name: Build de produção (PWA + cópia offline única) e testes E2E
+      - name: Build, assets Android e testes E2E
         env:
           RELEASE_VERSION: ${{ needs.plan.outputs.version }}
         run: |
           npm run lint:check
           npm run build
+          npm run android:prepare
           npm run test:e2e
 
-      - name: Empacotar artefatos distribuíveis (.html, .zip, .tar.gz)
+      - name: Empacotar cópia offline (.html)
         run: |
           set -euo pipefail
           VER="${{ needs.plan.outputs.version }}"
@@ -129,18 +130,15 @@ jobs:
           cp dist/sisifo-treino-offline.html "${OUT}/files/sisifo-treino-offline-v${VER}.html"
           cp dist/sisifo-treino-offline.html "${OUT}/files/sisifo-treino-offline.html"
 
-          (cd dist && zip -rq "${OUT}/files/sisifo-treino-pwa-v${VER}.zip" .)
-          tar -czf "${OUT}/files/sisifo-treino-pwa-v${VER}.tar.gz" -C dist .
-
-      - name: Enviar artefatos web da release
+      - name: Enviar artefatos da release
         uses: actions/upload-artifact@v4
         with:
-          name: release-web-bundle
+          name: release-offline-bundle
           path: ${{ runner.temp }}/release-out
           retention-days: 7
 
   build-apk:
-    name: Gerar APK Android (TWA)
+    name: Gerar APK Android (100% Offline)
     needs: [plan, prepare-release]
     if: needs.plan.outputs.should_release == 'true' && (github.event_name != 'workflow_dispatch' || inputs.build_apk == true)
     uses: ./.github/workflows/build-apk.yml
@@ -152,16 +150,16 @@ jobs:
     secrets: inherit
 
   publish-release:
-    name: Publicar GitHub Release com APK e Cópia Offline
+    name: Publicar GitHub Release com APK Android
     needs: [plan, prepare-release, build-apk]
     if: always() && needs.plan.outputs.should_release == 'true' && needs.prepare-release.result == 'success' && (needs.build-apk.result == 'success' || needs.build-apk.result == 'skipped')
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar artefatos web
+      - name: Baixar notas e cópia offline
         uses: actions/download-artifact@v4
         with:
-          name: release-web-bundle
+          name: release-offline-bundle
           path: ${{ runner.temp }}/release-final
 
       - name: Baixar APK Android (se compilado)
@@ -196,16 +194,15 @@ jobs:
             echo ""
             echo "### 📦 Downloads desta versão"
             if [ -f "${FILES_DIR}/sisifo-treino.apk" ]; then
-              echo "- **Android APK (TWA):** \`sisifo-treino-v${VER}.apk\` / \`sisifo-treino.apk\` (versionCode \`${VER_CODE}\`, keystore fixa: \`${APK_SIGNED_RELEASE}\`)"
+              echo "- **Android APK (100% Offline):** \`sisifo-treino-v${VER}.apk\` / \`sisifo-treino.apk\` (versionCode \`${VER_CODE}\`, keystore fixa: \`${APK_SIGNED_RELEASE}\`)"
               if [ -n "${APK_SHA256}" ]; then
                 echo "  - Certificado SHA-256: \`${APK_SHA256}\`"
               fi
             fi
-            echo "- **Cópia 100% Offline (arquivo único):** \`sisifo-treino-offline-v${VER}.html\`"
-            echo "- **Pacote PWA completo (\`dist/\`):** \`sisifo-treino-pwa-v${VER}.zip\` e \`.tar.gz\`"
+            echo "- **Cópia 100% Offline (arquivo HTML único):** \`sisifo-treino-offline-v${VER}.html\`"
             echo "- **Integridade:** \`SHA256SUMS.txt\`"
             echo ""
-            echo "> 💡 **Já tem o app ou APK instalado?** Basta abrir **Configurações → ↻ Buscar e instalar atualizações** no celular (não precisa reinstalar o APK para receber alterações web)."
+            echo "> 💡 **Como atualizar:** baixe \`sisifo-treino.apk\` e instale por cima no Android — todos os seus treinos, fichas e histórico permanecem preservados (quando assinado com a mesma keystore)."
           } >> "${NOTES_FILE}"
 
           if gh release view "${TAG}" --repo "${REPO_FULL}" >/dev/null 2>&1; then

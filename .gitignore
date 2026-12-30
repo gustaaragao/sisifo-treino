@@ -1,7 +1,12 @@
 dist/
-.vercel/
 node_modules/
-.bubblewrap/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/www/
+android/app/src/main/res/mipmap-xxxhdpi/
+android/app/src/main/res/drawable-nodpi/
 android-build/
 *.keystore
 *.jks
