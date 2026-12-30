@@ -1,0 +1,333 @@
+package com.sisifo.treino;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import androidx.core.content.FileProvider;
+import androidx.webkit.WebViewAssetLoader;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+public class MainActivity extends Activity {
+
+    private static final String ASSETS_HOST = "appassets.androidplatform.net";
+    private static final String START_URL = "https://" + ASSETS_HOST + "/assets/www/index.html";
+    private static final int REQ_FILE_CHOOSER = 1001;
+    private static final int REQ_SAVE_FILE = 1002;
+
+    private WebView webView;
+    private ValueCallback<Uri[]> filePathCallback;
+    private String pendingSaveContent;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        getWindow().setStatusBarColor(Color.parseColor("#0A0A0B"));
+        getWindow().setNavigationBarColor(Color.parseColor("#0A0A0B"));
+
+        webView = new WebView(this);
+        webView.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        webView.setBackgroundColor(Color.parseColor("#0A0A0B"));
+        webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+
+        final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+                .setDomain(ASSETS_HOST)
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri == null || !ASSETS_HOST.equalsIgnoreCase(uri.getHost())) {
+                    return null;
+                }
+                WebResourceResponse response = assetLoader.shouldInterceptRequest(uri);
+                if (response != null) {
+                    applyStrictMimeType(uri.getPath(), response);
+                }
+                return response;
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                return uri == null || !ASSETS_HOST.equalsIgnoreCase(uri.getHost());
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(
+                    WebView webView,
+                    ValueCallback<Uri[]> callback,
+                    FileChooserParams fileChooserParams
+            ) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = callback;
+                try {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                            "application/json",
+                            "text/plain",
+                            "application/octet-stream"
+                    });
+                    startActivityForResult(intent, REQ_FILE_CHOOSER);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
+            }
+        });
+
+        webView.addJavascriptInterface(new AndroidBridge(), "SisifoAndroid");
+        setContentView(webView);
+        webView.loadUrl(START_URL);
+    }
+
+    private void applyStrictMimeType(String rawPath, WebResourceResponse response) {
+        if (rawPath == null) return;
+        String lower = rawPath.toLowerCase();
+        if (lower.endsWith(".js") || lower.endsWith(".mjs")) {
+            response.setMimeType("text/javascript");
+            response.setEncoding("UTF-8");
+        } else if (lower.endsWith(".css")) {
+            response.setMimeType("text/css");
+            response.setEncoding("UTF-8");
+        } else if (lower.endsWith(".html")) {
+            response.setMimeType("text/html");
+            response.setEncoding("UTF-8");
+        } else if (lower.endsWith(".svg")) {
+            response.setMimeType("image/svg+xml");
+            response.setEncoding("UTF-8");
+        } else if (lower.endsWith(".json") || lower.endsWith(".webmanifest")) {
+            response.setMimeType("application/json");
+            response.setEncoding("UTF-8");
+        } else if (lower.endsWith(".png")) {
+            response.setMimeType("image/png");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQ_FILE_CHOOSER) {
+            if (filePathCallback == null) return;
+            Uri[] results = null;
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+                results = new Uri[]{data.getData()};
+            }
+            filePathCallback.onReceiveValue(results);
+            filePathCallback = null;
+        } else if (requestCode == REQ_SAVE_FILE) {
+            String content = pendingSaveContent;
+            pendingSaveContent = null;
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null && content != null) {
+                try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                    if (out != null) {
+                        out.write(content.getBytes(StandardCharsets.UTF_8));
+                        out.flush();
+                        Toast.makeText(this, "Arquivo salvo com sucesso!", Toast.LENGTH_SHORT).show();
+                    }
+                } catch (Exception e) {
+                    Toast.makeText(this, "Erro ao salvar arquivo.", Toast.LENGTH_SHORT).show();
+                }
+            }
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        if (webView == null) {
+            super.onBackPressed();
+            return;
+        }
+        String js = "(function(){"
+                + "var m=document.querySelector('app-modal .modal-backdrop.open [data-modal-action=\"close\"]');"
+                + "if(m){m.click();return 'handled';}"
+                + "var b=document.querySelector('[data-plans-action=\"back\"]');"
+                + "if(b){b.click();return 'handled';}"
+                + "var a=document.querySelector('app-bottom-nav .nav-btn.active');"
+                + "if(a&&a.dataset.tab!=='home'){"
+                + "var h=document.querySelector('app-bottom-nav .nav-btn[data-tab=\"home\"]');"
+                + "if(h){h.click();return 'handled';}"
+                + "}"
+                + "return 'exit';"
+                + "})()";
+
+        webView.evaluateJavascript(js, value -> {
+            if ("\"exit\"".equals(value)) {
+                moveTaskToBack(true);
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+
+    private String sanitizeFilename(String filename) {
+        if (filename == null || filename.trim().isEmpty()) {
+            return "sisifo-treino-backup.json";
+        }
+        String cleaned = filename.replaceAll("[^a-zA-Z0-9._-]", "_");
+        while (cleaned.startsWith(".")) {
+            cleaned = cleaned.substring(1);
+        }
+        return cleaned.isEmpty() ? "sisifo-treino-backup.json" : cleaned;
+    }
+
+    private class AndroidBridge {
+
+        @JavascriptInterface
+        public boolean isNativeApk() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public String getVersionName() {
+            return BuildConfig.VERSION_NAME;
+        }
+
+        @JavascriptInterface
+        public int getVersionCode() {
+            return BuildConfig.VERSION_CODE;
+        }
+
+        @JavascriptInterface
+        public boolean shareFile(final String filename, final String mimeType, final String content) {
+            if (content == null) return false;
+            try {
+                File dir = new File(getCacheDir(), "exports");
+                if (!dir.exists() && !dir.mkdirs()) {
+                    return false;
+                }
+                File outFile = new File(dir, sanitizeFilename(filename));
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(content.getBytes(StandardCharsets.UTF_8));
+                    fos.flush();
+                }
+
+                Uri uri = FileProvider.getUriForFile(
+                        MainActivity.this,
+                        getPackageName() + ".fileprovider",
+                        outFile
+                );
+                String safeMime = (mimeType != null && !mimeType.trim().isEmpty())
+                        ? mimeType
+                        : "application/json";
+
+                Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                shareIntent.setType(safeMime);
+                shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
+                shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Backup Sísifo Treino");
+                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+                runOnUiThread(() -> startActivity(Intent.createChooser(shareIntent, "Compartilhar backup")));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean saveFile(final String filename, final String mimeType, final String content) {
+            if (content == null) return false;
+            final String safeName = sanitizeFilename(filename);
+            final String safeMime = (mimeType != null && !mimeType.trim().isEmpty())
+                    ? mimeType
+                    : "application/json";
+            pendingSaveContent = content;
+
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType(safeMime);
+                    intent.putExtra(Intent.EXTRA_TITLE, safeName);
+                    startActivityForResult(intent, REQ_SAVE_FILE);
+                } catch (Exception e) {
+                    pendingSaveContent = null;
+                    Toast.makeText(MainActivity.this, "Não foi possível abrir o seletor de salvamento.", Toast.LENGTH_SHORT).show();
+                }
+            });
+            return true;
+        }
+
+        @SuppressWarnings("deprecation")
+        @JavascriptInterface
+        public boolean vibrate(String patternCsv) {
+            try {
+                Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                if (vibrator == null || !vibrator.hasVibrator()) return false;
+
+                String[] parts = (patternCsv == null || patternCsv.trim().isEmpty())
+                        ? new String[]{"180"}
+                        : patternCsv.split(",");
+                long[] pattern = new long[parts.length + 1];
+                pattern[0] = 0L;
+                for (int i = 0; i < parts.length; i++) {
+                    pattern[i + 1] = Math.max(0L, Long.parseLong(parts[i].trim()));
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1));
+                } else {
+                    vibrator.vibrate(pattern, -1);
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+}

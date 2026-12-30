@@ -187,14 +187,6 @@ export function applyReleaseVersionFiles(analysis, cwd = ROOT) {
   pkg.version = analysis.nextVersion;
   fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
 
-  const twaPath = path.join(cwd, 'twa-manifest.json');
-  if (fs.existsSync(twaPath)) {
-    const twa = JSON.parse(fs.readFileSync(twaPath, 'utf8'));
-    twa.appVersionName = analysis.nextVersion;
-    twa.appVersionCode = analysis.versionCode;
-    fs.writeFileSync(twaPath, JSON.stringify(twa, null, 2) + '\n', 'utf8');
-  }
-
   const changelogPath = path.join(cwd, 'CHANGELOG.md');
   const header = '# Changelog — Sísifo Treino\n\nTodas as mudanças notáveis deste projeto são documentadas automaticamente aqui.\n\n';
   let existingBody = '';

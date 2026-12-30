@@ -1,9 +1,9 @@
 /**
- * Gerenciador PWA, Instalação Nativa (WebAPK / iOS / TWA) e Auto-Atualização 1-Clique:
- * - Mantém separação estrita entre versão instalada (`version`) e versão remota (`remoteVersion`)
- * - Máquina de estados (`updatePhase`): idle | checking | downloading | ready | applying | up-to-date | offline | error
- * - Aguarda `reg.installing -> installed` antes de ativar `SKIP_WAITING`
- * - Nunca apaga IndexedDB nem localStorage durante atualizações
+ * Gerenciador de ambiente do aplicativo (APK Android WebView 100% offline, cópia HTML única e navegador local):
+ * - Detecta o APK Android nativo (`window.SisifoAndroid` / `appassets.androidplatform.net`) e desativa SW nele
+ *   para que atualizações do APK carreguem imediatamente os novos assets embutidos sem cache obsoleto
+ * - Mantém suporte local ao Service Worker em desenvolvimento/preview no navegador
+ * - Nunca apaga IndexedDB nem localStorage
  */
 
 const updateListeners = new Set();
@@ -33,25 +33,47 @@ function detectStandalone() {
   }
 }
 
-function detectTWA() {
-  if (typeof document === 'undefined') return false;
-  return Boolean(document.referrer && document.referrer.startsWith('android-app://'));
+function detectNativeApk() {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (typeof window.SisifoAndroid?.isNativeApk === 'function' && window.SisifoAndroid.isNativeApk()) {
+      return true;
+    }
+    if (window.location?.hostname === 'appassets.androidplatform.net') {
+      return true;
+    }
+  } catch {}
+  return false;
 }
 
-function computeInstallMode({ isStandaloneFile, isTWA, isStandalone }) {
+function resolveInitialVersion(isNativeApk) {
+  if (typeof window !== 'undefined') {
+    if (isNativeApk && typeof window.SisifoAndroid?.getVersionName === 'function') {
+      try {
+        const nativeVer = window.SisifoAndroid.getVersionName();
+        if (nativeVer) return nativeVer;
+      } catch {}
+    }
+    if (window.__SISIFO_TREINO_VERSION__) return window.__SISIFO_TREINO_VERSION__;
+  }
+  return '1.0.0-dev';
+}
+
+function computeInstallMode({ isStandaloneFile, isNativeApk, isStandalone }) {
+  if (isNativeApk) return 'apk';
   if (isStandaloneFile) return 'standalone-file';
-  if (isTWA) return 'twa';
   if (isStandalone) return 'installed';
   return 'browser';
 }
 
 const isStandaloneFileInit = typeof window !== 'undefined' && Boolean(window.__SISIFO_TREINO_OFFLINE_BUNDLE__);
-const isTWAInit = detectTWA();
+const isNativeApkInit = detectNativeApk();
 const isStandaloneInit = detectStandalone();
 const platformInit = detectPlatform();
 
 const pwaState = {
   isStandaloneFile: isStandaloneFileInit,
+  isNativeApk: isNativeApkInit,
   swSupported: typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
   swRegistered: false,
   online: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
@@ -60,18 +82,17 @@ const pwaState = {
     platformInit === 'ios' &&
     /safari/i.test(navigator.userAgent || '') &&
     !/crios|fxios|edgios/i.test(navigator.userAgent || ''),
-  isStandalone: isStandaloneInit,
-  isTWA: isTWAInit,
+  isStandalone: isStandaloneInit || isNativeApkInit,
   installMode: computeInstallMode({
     isStandaloneFile: isStandaloneFileInit,
-    isTWA: isTWAInit,
+    isNativeApk: isNativeApkInit,
     isStandalone: isStandaloneInit
   }),
   canPromptInstall: false,
   updateAvailable: false,
   updatePhase: 'idle',
   statusMessage: '',
-  version: (typeof window !== 'undefined' && window.__SISIFO_TREINO_VERSION__) || '1.0.0-dev',
+  version: resolveInitialVersion(isNativeApkInit),
   builtAt: (typeof window !== 'undefined' && window.__SISIFO_TREINO_BUILT_AT__) || null,
   remoteVersion: null,
   remoteBuiltAt: null,
@@ -241,6 +262,9 @@ export async function applyPWAUpdate() {
  * Quando `autoApply: true`, aplica imediatamente se uma nova versão for encontrada.
  */
 export async function checkForPWAUpdates({ autoApply = false } = {}) {
+  if (pwaState.isNativeApk) {
+    return { status: 'apk', message: 'Atualize instalando o novo arquivo .apk gerado nas GitHub Releases.' };
+  }
   if (pwaState.isStandaloneFile) {
     return { status: 'standalone', message: 'Você está usando a cópia em arquivo único offline.' };
   }
@@ -352,7 +376,7 @@ export async function promptPWAInstall() {
     if (choice?.outcome === 'accepted') {
       setPwaState({
         isStandalone: true,
-        installMode: pwaState.isTWA ? 'twa' : 'installed'
+        installMode: pwaState.isNativeApk ? 'apk' : 'installed'
       });
     }
     return { outcome: choice?.outcome || 'dismissed' };
@@ -383,17 +407,15 @@ export function initPWA() {
 
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
-      const isTWA = detectTWA();
       setPwaState({
         canPromptInstall: false,
         isStandalone: true,
-        isTWA,
-        installMode: isTWA ? 'twa' : 'installed'
+        installMode: pwaState.isNativeApk ? 'apk' : 'installed'
       });
     });
   }
 
-  if (pwaState.isStandaloneFile) return;
+  if (pwaState.isStandaloneFile || pwaState.isNativeApk) return;
 
   const canRegisterSW =
     pwaState.swSupported &&

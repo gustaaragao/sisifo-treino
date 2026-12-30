@@ -3,8 +3,7 @@
   "version": "1.3.0",
   "private": true,
   "type": "module",
-  "homepage": "https://sisifo-treino.vercel.app",
-  "description": "Sísifo Treino — Aplicativo pessoal PWA offline-first para registro de treinos de academia em Vanilla Web.",
+  "description": "Sísifo Treino — Aplicativo pessoal Android APK 100% offline-first para registro de treinos de academia em Vanilla Web.",
   "engines": {
     "node": ">=20.0.0"
   },
@@ -16,7 +15,8 @@
     "test:e2e": "node tests/e2e.mjs",
     "build": "node scripts/build.mjs",
     "build:offline": "node scripts/build-offline.mjs",
+    "android:prepare": "node scripts/prepare-android.mjs",
     "release:preview": "node scripts/release-notes.mjs --preview",
-    "ci": "npm run lint:check && npm test && npm run build"
+    "ci": "npm run lint:check && npm test && npm run build && npm run android:prepare"
   }
 }

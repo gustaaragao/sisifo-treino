@@ -1,4 +1,4 @@
-import { APP_DOMAIN, TABS } from '../core/constants.js';
+import { TABS } from '../core/constants.js';
 import {
   buildLibraryFromWorkouts,
   createDefaultRestDays,
@@ -28,13 +28,7 @@ import { clearStopwatches } from '../services/workout-session.js';
 import { playRestBeep, triggerVibration } from '../utils/feedback.js';
 import { esc, formatDateShort, formatNumber, formatTimeHM } from '../utils/format.js';
 import { uid } from '../utils/id.js';
-import {
-  applyPWAUpdate,
-  checkForPWAUpdates,
-  getPWAState,
-  promptPWAInstall,
-  subscribePWA
-} from '../utils/pwa.js';
+import { getPWAState, subscribePWA } from '../utils/pwa.js';
 import { convertWeight } from '../utils/workout-math.js';
 
 const REASON_LABELS = {
@@ -52,116 +46,77 @@ function formatSnapshotDate(iso) {
 }
 
 function getInstallModeLabel(mode) {
-  if (mode === 'twa') return 'APK Android (TWA)';
-  if (mode === 'installed') return 'App instalado (PWA)';
+  if (mode === 'apk') return 'APK Android (Offline)';
+  if (mode === 'installed') return 'App instalado';
   if (mode === 'standalone-file') return 'Arquivo offline';
   return 'Navegador';
 }
 
-function openInstallGuideModal(pwa) {
+function openApkGuideModal() {
   const modal = getModal();
-  const isIOS = pwa.platform === 'ios';
-
-  const body = isIOS
-    ? `
-      <p class="text-sm text-muted" style="margin:0 0 12px;">
-        No iPhone/iPad, o app é instalado direto pelo Safari e funciona 100% offline em tela cheia:
-      </p>
-      <ol class="instruction-list" style="margin-bottom:14px;">
-        ${!pwa.isIOSSafari ? `<li>Abra <strong>${esc(APP_DOMAIN)}</strong> no navegador <strong>Safari</strong>.</li>` : ''}
-        <li>Toque no ícone <strong>Compartilhar</strong> (quadrado com seta para cima) na barra inferior.</li>
-        <li>Role e toque em <strong>Adicionar à Tela de Início</strong>.</li>
-        <li>Confirme em <strong>Adicionar</strong>.</li>
-      </ol>
-    `
-    : `
-      <p class="text-sm text-muted" style="margin:0 0 12px;">
-        Você pode instalar o <strong>Sísifo Treino</strong> no Android de duas formas — ambas funcionam 100% offline e recebem atualizações automáticas pelo botão de atualizar:
-      </p>
-      <div class="detail-section" style="margin-bottom:10px;">
-        <div style="font-weight:700;font-size:0.92rem;margin-bottom:4px;">1. Pelo Chrome (WebAPK — mais rápido)</div>
-        <p class="text-xs text-muted" style="margin:0;line-height:1.45;">
-          Toque no menu <strong>⋮</strong> do Chrome e escolha <strong>Instalar aplicativo</strong> (ou <em>Adicionar à tela inicial</em>).
-        </p>
-      </div>
-      <div class="detail-section" style="margin-bottom:14px;">
-        <div style="font-weight:700;font-size:0.92rem;margin-bottom:4px;">2. Arquivo APK Android (TWA)</div>
-        <p class="text-xs text-muted" style="margin:0;line-height:1.45;">
-          O repositório possui o workflow <code>Build Android APK (TWA)</code> no GitHub Actions. Ao executá-lo (ou criar uma tag <code>v*</code>), o arquivo <code>sisifo-treino.apk</code> é gerado automaticamente em <strong>Releases</strong> pronto para instalar no celular — e atualizações futuras do app web entram pelo botão <strong>Buscar atualizações</strong> sem reinstalar o APK.
-        </p>
-      </div>
-    `;
-
   modal.open(`
     <div class="modal-header">
-      <h2 class="modal-title">${isIOS ? 'Instalar no iPhone / iPad' : 'Instalar no Android / APK'}</h2>
+      <h2 class="modal-title">Sobre o APK Android Offline</h2>
       <button type="button" class="btn-icon" data-modal-action="close" aria-label="Fechar">✕</button>
     </div>
-    ${body}
+    <p class="text-sm text-muted" style="margin:0 0 12px;line-height:1.5;">
+      O <strong>Sísifo Treino</strong> é compilado como um <strong>APK Android 100% offline</strong> (WebView com assets embutidos no próprio aplicativo), sem depender de servidor ou site externo.
+    </p>
+    <div class="detail-section" style="margin-bottom:14px;">
+      <div style="font-weight:700;font-size:0.92rem;margin-bottom:4px;">Como atualizar no celular</div>
+      <p class="text-xs text-muted" style="margin:0;line-height:1.45;">
+        Baixe o novo arquivo <code>sisifo-treino.apk</code> na página de <strong>Releases</strong> do repositório no GitHub e instale por cima da versão atual. Seus treinos, fichas e histórico permanecem preservados no aparelho.
+      </p>
+    </div>
     <button type="button" class="btn btn-primary btn-block" data-modal-action="close">Entendi</button>
   `);
 }
 
 function renderPwaCardContent(pwa) {
-  const isBusy = pwa.updatePhase === 'checking' || pwa.updatePhase === 'downloading' || pwa.updatePhase === 'applying';
-  let updateLabel = '↻ Buscar e instalar atualizações';
-  let updateBtnClass = 'btn-secondary';
-
-  if (pwa.updatePhase === 'checking') {
-    updateLabel = '◌ Buscando alterações...';
-  } else if (pwa.updatePhase === 'downloading') {
-    updateLabel = '⬇ Baixando nova versão...';
-  } else if (pwa.updatePhase === 'applying') {
-    updateLabel = '↻ Aplicando e recarregando...';
-    updateBtnClass = 'btn-primary';
-  } else if (pwa.updateAvailable || pwa.updatePhase === 'ready') {
-    updateLabel = pwa.remoteVersion
-      ? `✓ Instalar nova versão (${pwa.remoteVersion})`
-      : '✓ Instalar nova versão';
-    updateBtnClass = 'btn-primary';
-  } else if (!pwa.online) {
-    updateLabel = '○ Conecte à internet para atualizar';
-  }
-
-  const versionDisplay = pwa.remoteVersion && pwa.remoteVersion !== pwa.version && pwa.updateAvailable
-    ? `${pwa.version} → ${pwa.remoteVersion}`
-    : pwa.version;
-
   const builtAtLabel = pwa.builtAt ? `Build ${formatSnapshotDate(pwa.builtAt)}` : '';
-  const isInstalled = pwa.installMode === 'installed' || pwa.installMode === 'twa';
+
+  if (pwa.isNativeApk) {
+    return `
+      <div class="section-label">
+        <span>Aplicativo Android (APK Offline)</span>
+        <span class="badge tabular">${esc(pwa.version)}</span>
+      </div>
+
+      <div class="pwa-meta-row">
+        <span class="badge badge-primary">● 100% Offline</span>
+        <span class="badge">${esc(getInstallModeLabel(pwa.installMode))}</span>
+        ${builtAtLabel ? `<span class="badge tabular">${esc(builtAtLabel)}</span>` : ''}
+      </div>
+
+      <p class="text-sm text-muted" style="margin:0 0 12px;">
+        Todos os arquivos rodam localmente dentro do APK, sem precisar de internet. Para atualizar para uma nova versão, instale o novo <code>sisifo-treino.apk</code> das Releases do GitHub — seus treinos e histórico serão mantidos.
+      </p>
+
+      <button type="button" class="btn btn-secondary btn-sm btn-block" data-set-action="apk-info">
+        🤖 Como atualizar o APK
+      </button>
+    `;
+  }
 
   return `
     <div class="section-label">
-      <span>Aplicativo, APK e Atualizações</span>
-      <span class="badge tabular">${esc(versionDisplay)}</span>
+      <span>Aplicativo e Versão</span>
+      <span class="badge tabular">${esc(pwa.version)}</span>
     </div>
 
     <div class="pwa-meta-row">
-      <span class="badge ${pwa.online ? 'badge-primary' : ''}">${pwa.online ? '● Online' : '○ Offline'}</span>
+      <span class="badge badge-primary">● Offline-first</span>
       <span class="badge">${esc(getInstallModeLabel(pwa.installMode))}</span>
       ${builtAtLabel ? `<span class="badge tabular">${esc(builtAtLabel)}</span>` : ''}
     </div>
 
     <p class="text-sm text-muted" style="margin:0 0 12px;">
       ${pwa.isStandaloneFile
-        ? `Modo arquivo único offline. Para instalar como app/APK e receber atualizações com 1 toque, acesse ${esc(APP_DOMAIN)}.`
-        : `Tanto instalado pelo Chrome quanto pelo APK Android (TWA), o app funciona 100% offline e busca novas versões sem apagar seus treinos.`}
+        ? 'Modo arquivo único offline. Para melhor experiência no celular, instale o arquivo sisifo-treino.apk gerado nas GitHub Releases.'
+        : 'Este projeto gera o aplicativo Android APK 100% offline via GitHub Actions (sem hospedagem web) e uma cópia extraível em HTML único.'}
     </p>
 
     ${!pwa.isStandaloneFile ? `
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
-        ${!isInstalled ? `
-          <button type="button" class="btn btn-primary btn-block" data-set-action="install-app">
-            📲 ${pwa.canPromptInstall ? 'Instalar app no celular' : (pwa.platform === 'ios' ? 'Como instalar no iPhone' : 'Instalar no celular / APK')}
-          </button>
-        ` : ''}
-        <button type="button" class="btn ${updateBtnClass} btn-block" data-set-action="check-update" ${isBusy || !pwa.online ? 'disabled' : ''} aria-busy="${isBusy ? 'true' : 'false'}">
-          ${esc(updateLabel)}
-        </button>
-      </div>
-
-      ${pwa.statusMessage ? `<div class="pwa-status-text text-xs text-muted" role="status" aria-live="polite">${esc(pwa.statusMessage)}</div>` : ''}
-
       <div class="btn-row mt-2">
         <a class="btn btn-secondary btn-sm" style="text-decoration:none;" href="./sisifo-treino-offline.html" download="sisifo-treino-offline.html">
           ⬇ Cópia offline (.html)
@@ -586,28 +541,8 @@ export function mountSettingsView(container) {
           showToast('Estado restaurado com sucesso!');
         }
       });
-    } else if (act === 'install-app') {
-      const curPwa = getPWAState();
-      if (curPwa.canPromptInstall) {
-        const res = await promptPWAInstall();
-        if (res.outcome === 'accepted') {
-          showToast('Sísifo Treino instalado no aparelho!');
-        }
-      } else {
-        openInstallGuideModal(curPwa);
-      }
     } else if (act === 'apk-info') {
-      openInstallGuideModal({ ...getPWAState(), platform: 'android' });
-    } else if (act === 'check-update') {
-      const curPwa = getPWAState();
-      if (curPwa.updateAvailable && curPwa.updatePhase === 'ready') {
-        applyPWAUpdate();
-        return;
-      }
-      const res = await checkForPWAUpdates({ autoApply: true });
-      if (res.status !== 'applying') {
-        showToast(res.message, res.status === 'error' || res.status === 'offline');
-      }
+      openApkGuideModal();
     } else if (act === 'restore-default') {
       getModal().confirm({
         title: 'Adicionar ficha padrão PPL + Upper/Lower?',

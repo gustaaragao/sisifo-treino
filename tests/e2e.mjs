@@ -208,18 +208,18 @@ async function testDistPWA() {
         const snapshotItems = document.querySelectorAll("#snapshots-list-wrap .snapshot-item").length;
         const hasShareBackupBtn = Boolean(document.querySelector("[data-set-action=share-backup]"));
         const hasCsvImportBtn = Boolean(document.querySelector("[data-set-action=import-csv]"));
-        const hasUpdateBtn = Boolean(document.querySelector("[data-set-action=check-update]"));
+        const hasApkInfoBtn = Boolean(document.querySelector("[data-set-action=apk-info]"));
 
         return {
           definedAll, hasDemoSvg, hasMuscleMapSvg, keptFocus, hasPlateDiagram,
           warmupCount, hasRirFilled, hasMonthCal, hasHeatmap, prBoardCount,
           hasBodyChart, catalogItemsCount,
           swRegistered: Boolean(swReg), offlineHref, versionBadge,
-          injectedVersion, snapshotItems, hasShareBackupBtn, hasCsvImportBtn, hasUpdateBtn
+          injectedVersion, snapshotItems, hasShareBackupBtn, hasCsvImportBtn, hasApkInfoBtn
         };
       })()`);
 
-      console.log('E2E [dist/ PWA]:', JSON.stringify(res));
+      console.log('E2E [dist/ web]:', JSON.stringify(res));
       if (
         !res.definedAll ||
         !res.hasDemoSvg ||
@@ -238,10 +238,10 @@ async function testDistPWA() {
         res.snapshotItems < 1 ||
         !res.hasShareBackupBtn ||
         !res.hasCsvImportBtn ||
-        !res.hasUpdateBtn ||
+        !res.hasApkInfoBtn ||
         res.offlineHref !== './sisifo-treino-offline.html'
       ) {
-        throw new Error(`Falha no E2E dist/ PWA: ${JSON.stringify(res)}`);
+        throw new Error(`Falha no E2E dist/: ${JSON.stringify(res)}`);
       }
     });
 

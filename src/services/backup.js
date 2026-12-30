@@ -752,17 +752,28 @@ export function canNativeShareFiles() {
 export function exportBackupJSON(state) {
   const jsonText = serializeBackupJSON(state, { compact: false });
   const filename = `sisifo-treino-backup-${toDateInputValue(new Date().toISOString())}.json`;
+  if (typeof window !== 'undefined' && typeof window.SisifoAndroid?.saveFile === 'function') {
+    if (window.SisifoAndroid.saveFile(filename, 'application/json', jsonText)) {
+      return { ok: true, method: 'android-save', filename };
+    }
+  }
   downloadTextFile(jsonText, filename, 'application/json;charset=utf-8');
   return { ok: true, method: 'download', filename };
 }
 
 /**
  * Compartilha o arquivo JSON usando a folha nativa do celular (Drive, WhatsApp, Telegram, E-mail),
- * com criação síncrona do File antes do await para preservar a ativação do usuário no iOS/Android.
+ * usando a ponte nativa Android no APK offline ou Web Share API quando disponível.
  */
 export async function shareBackupJSON(state) {
   const jsonText = serializeBackupJSON(state, { compact: false });
   const filename = `sisifo-treino-backup-${toDateInputValue(new Date().toISOString())}.json`;
+
+  if (typeof window !== 'undefined' && typeof window.SisifoAndroid?.shareFile === 'function') {
+    if (window.SisifoAndroid.shareFile(filename, 'application/json', jsonText)) {
+      return { ok: true, method: 'share', filename };
+    }
+  }
 
   if (canNativeShareFiles()) {
     let shareFile = null;
@@ -840,6 +851,12 @@ export async function readBackupFromClipboard() {
 export async function exportSessionsCSV(state) {
   const csv = buildSessionsCSV(state?.sessions || []);
   const filename = `sisifo-treino-historico-${toDateInputValue(new Date().toISOString())}.csv`;
+
+  if (typeof window !== 'undefined' && typeof window.SisifoAndroid?.shareFile === 'function') {
+    if (window.SisifoAndroid.shareFile(filename, 'text/csv', csv)) {
+      return { ok: true, method: 'share', filename };
+    }
+  }
 
   if (canNativeShareFiles()) {
     try {

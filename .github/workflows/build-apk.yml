@@ -1,14 +1,14 @@
-name: Build Android APK (TWA)
+name: Build Android APK (Offline WebView)
 
 on:
   workflow_call:
     inputs:
       version_name:
-        description: "Nome da versão do APK (ex.: 1.1.0)"
+        description: "Nome da versão do APK (ex.: 1.4.0)"
         required: true
         type: string
       version_code:
-        description: "Código inteiro crescente (ex.: 10100)"
+        description: "Código inteiro crescente (ex.: 10400)"
         required: true
         type: string
       git_ref:
@@ -31,7 +31,7 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: "Nome da versão do APK (ex.: 1.1.0 — vazio usa package.json)"
+        description: "Nome da versão do APK (ex.: 1.4.0 — vazio usa package.json)"
         required: false
         default: ""
       version_code:
@@ -71,10 +71,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Instalar Bubblewrap CLI (escopo isolado no CI)
-        run: npm install -g @bubblewrap/cli
+      - name: Configurar Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
 
-      - name: Preparar keystore de assinatura e twa-manifest.json
+      - name: Preparar versão, keystore e assets offline do APK
         id: prep
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -85,29 +87,8 @@ jobs:
           INPUT_VER_CODE: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
-          BUILD_DIR="${RUNNER_TEMP}/twa-build"
-          mkdir -p "${BUILD_DIR}"
-          cp twa-manifest.json "${BUILD_DIR}/twa-manifest.json"
-
-          ALIAS="${KEY_ALIAS:-sisifo-release}"
-
-          if [ -n "${KEYSTORE_B64}" ]; then
-            echo "${KEYSTORE_B64}" | base64 -d > "${BUILD_DIR}/android.keystore"
-            KS_PASS="${KEYSTORE_PASS}"
-            K_PASS="${KEY_PASS:-${KEYSTORE_PASS}}"
-            echo "signed_with_release=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::Secrets ANDROID_KEYSTORE_BASE64 não configurados. Gerando keystore temporária de teste (o APK abrirá com barra de URL até configurar a keystore fixa + .well-known/assetlinks.json)."
-            KS_PASS="sisifo-temp-pass"
-            K_PASS="sisifo-temp-pass"
-            keytool -genkeypair -v \
-              -keystore "${BUILD_DIR}/android.keystore" \
-              -alias "${ALIAS}" \
-              -keyalg RSA -keysize 2048 -validity 3650 \
-              -storepass "${KS_PASS}" -keypass "${K_PASS}" \
-              -dname "CN=Sisifo Treino, OU=Mobile, O=Sisifo, L=BR, S=SP, C=BR"
-            echo "signed_with_release=false" >> "$GITHUB_OUTPUT"
-          fi
+          OUT_DIR="${RUNNER_TEMP}/apk-out"
+          mkdir -p "${OUT_DIR}"
 
           VER_NAME="${INPUT_VER_NAME:-}"
           if [ -z "${VER_NAME}" ]; then
@@ -119,17 +100,30 @@ jobs:
             VER_CODE="$(node --input-type=module -e "import { computeAndroidVersionCode } from './scripts/release-notes.mjs'; console.log(computeAndroidVersionCode('${VER_NAME}'));")"
           fi
 
-          node -e "
-            const fs = require('fs');
-            const p = '${BUILD_DIR}/twa-manifest.json';
-            const m = JSON.parse(fs.readFileSync(p, 'utf8'));
-            m.appVersionName = '${VER_NAME}';
-            m.appVersionCode = Number('${VER_CODE}') || 1;
-            m.signingKey = { path: './android.keystore', alias: '${ALIAS}' };
-            fs.writeFileSync(p, JSON.stringify(m, null, 2));
-          "
+          RELEASE_VERSION="${VER_NAME}" npm run build
+          npm run android:prepare
 
-          echo "build_dir=${BUILD_DIR}" >> "$GITHUB_OUTPUT"
+          ALIAS="${KEY_ALIAS:-sisifo-release}"
+
+          if [ -n "${KEYSTORE_B64}" ]; then
+            echo "${KEYSTORE_B64}" | base64 -d > "${OUT_DIR}/android.keystore"
+            KS_PASS="${KEYSTORE_PASS}"
+            K_PASS="${KEY_PASS:-${KEYSTORE_PASS}}"
+            echo "signed_with_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Secrets ANDROID_KEYSTORE_BASE64 não configurados. Gerando keystore temporária (para atualizar o APK por cima mantendo seus dados no celular, configure a keystore fixa nos Secrets)."
+            KS_PASS="sisifo-temp-pass"
+            K_PASS="sisifo-temp-pass"
+            keytool -genkeypair -v \
+              -keystore "${OUT_DIR}/android.keystore" \
+              -alias "${ALIAS}" \
+              -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass "${KS_PASS}" -keypass "${K_PASS}" \
+              -dname "CN=Sisifo Treino, OU=Mobile, O=Sisifo, L=BR, S=SP, C=BR"
+            echo "signed_with_release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "out_dir=${OUT_DIR}" >> "$GITHUB_OUTPUT"
           echo "version_name=${VER_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VER_CODE}" >> "$GITHUB_OUTPUT"
           echo "key_alias=${ALIAS}" >> "$GITHUB_OUTPUT"
@@ -138,95 +132,64 @@ jobs:
           echo "KS_PASS=${KS_PASS}" >> "$GITHUB_ENV"
           echo "K_PASS=${K_PASS}" >> "$GITHUB_ENV"
 
-      - name: Configurar Android SDK e gerar projeto TWA
+      - name: Aceitar licenças do Android SDK
         run: |
-          set -euo pipefail
-          BUILD_DIR="${{ steps.prep.outputs.build_dir }}"
-
-          # Aceita licenças do Android SDK sem erro de Broken pipe
           set +o pipefail
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          set -o pipefail
 
-          # Cria ~/.bubblewrap/config.json diretamente (evita assistente interativo no CI)
-          mkdir -p "${HOME}/.bubblewrap"
-          node -e "
-            const fs = require('fs');
-            const cfg = {
-              jdkPath: process.env.JAVA_HOME,
-              androidSdkPath: process.env.ANDROID_HOME
-            };
-            fs.writeFileSync(process.env.HOME + '/.bubblewrap/config.json', JSON.stringify(cfg, null, 2));
-          "
-
-          cd "${BUILD_DIR}"
-          node -e "
-            const path = require('path');
-            const { execSync } = require('child_process');
-            const globalRoot = execSync('npm root -g').toString().trim();
-            const corePath = path.join(globalRoot, '@bubblewrap/cli/node_modules/@bubblewrap/core');
-            const { TwaGenerator, TwaManifest } = require(corePath);
-            (async () => {
-              const manifest = await TwaManifest.fromFile('./twa-manifest.json');
-              const gen = new TwaGenerator();
-              await gen.createTwaProject(process.cwd(), manifest, {
-                log: console.log,
-                info: console.log,
-                warn: console.warn,
-                error: console.error,
-                debug: () => {},
-                newLog() { return this; }
-              });
-            })().catch((err) => { console.error(err); process.exit(1); });
-          "
-
-      - name: Compilar e assinar APK Android
+      - name: Compilar e assinar APK Android 100% offline
         id: compile
         env:
           KEY_ALIAS_RESOLVED: ${{ steps.prep.outputs.key_alias }}
+          OUT_DIR: ${{ steps.prep.outputs.out_dir }}
+          VER_NAME: ${{ steps.prep.outputs.version_name }}
+          VER_CODE: ${{ steps.prep.outputs.version_code }}
         run: |
           set -euo pipefail
-          BUILD_DIR="${{ steps.prep.outputs.build_dir }}"
-          cd "${BUILD_DIR}"
 
-          chmod +x ./gradlew
-          ./gradlew assembleRelease --no-daemon
+          (
+            cd android
+            gradle assembleRelease --no-daemon \
+              -PappVersionName="${VER_NAME}" \
+              -PappVersionCode="${VER_CODE}"
+          )
 
-          RAW_APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          RAW_APK="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
           if [ -z "${RAW_APK}" ] || [ ! -f "${RAW_APK}" ]; then
-            echo "Erro: APK release não encontrado após ./gradlew assembleRelease"
+            echo "Erro: APK release não encontrado após gradle assembleRelease"
             exit 1
           fi
 
           BUILD_TOOLS="$(ls -d "${ANDROID_HOME}/build-tools"/* | sort -V | tail -n 1)"
-          "${BUILD_TOOLS}/zipalign" -v -p 4 "${RAW_APK}" aligned.apk > /dev/null
+          "${BUILD_TOOLS}/zipalign" -v -p 4 "${RAW_APK}" "${OUT_DIR}/aligned.apk" > /dev/null
           "${BUILD_TOOLS}/apksigner" sign \
-            --ks android.keystore \
+            --ks "${OUT_DIR}/android.keystore" \
             --ks-key-alias "${KEY_ALIAS_RESOLVED}" \
             --ks-pass "pass:${KS_PASS}" \
             --key-pass "pass:${K_PASS}" \
-            --out sisifo-treino.apk \
-            aligned.apk
-          "${BUILD_TOOLS}/apksigner" verify sisifo-treino.apk
+            --out "${OUT_DIR}/sisifo-treino.apk" \
+            "${OUT_DIR}/aligned.apk"
+          "${BUILD_TOOLS}/apksigner" verify "${OUT_DIR}/sisifo-treino.apk"
 
-          SHA256="$(keytool -printcert -jarfile sisifo-treino.apk | awk '/SHA256:/ {print $2; exit}')"
+          SHA256="$(keytool -printcert -jarfile "${OUT_DIR}/sisifo-treino.apk" | awk '/SHA256:/ {print $2; exit}')"
           echo "apk_sha256=${SHA256}" >> "$GITHUB_OUTPUT"
 
           {
-            echo "## APK Android Gerado (Sísifo Treino)"
+            echo "## APK Android Offline Gerado (Sísifo Treino)"
             echo "- **Arquivo:** \`sisifo-treino.apk\`"
-            echo "- **Versão:** \`${{ steps.prep.outputs.version_name }}\` (code \`${{ steps.prep.outputs.version_code }}\`)"
+            echo "- **Pacote:** \`com.sisifo.treino\`"
+            echo "- **Versão:** \`${VER_NAME}\` (code \`${VER_CODE}\`)"
             echo "- **Keystore release configurada:** \`${{ steps.prep.outputs.signed_with_release }}\`"
             echo "- **SHA-256 do certificado:** \`${SHA256}\`"
             echo ""
-            echo "> Cole o SHA-256 acima em \`.well-known/assetlinks.json\` para abrir em tela cheia sem barra de endereço."
+            echo "> APK 100% standalone offline (sem dependência de site ou servidor externo)."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publicar APK como artefato do workflow
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.artifact_name || 'sisifo-treino-android-apk' }}
-          path: ${{ steps.prep.outputs.build_dir }}/sisifo-treino.apk
+          path: ${{ steps.prep.outputs.out_dir }}/sisifo-treino.apk
           retention-days: 30
 
       - name: Publicar GitHub Release avulsa (quando acionado manualmente)
@@ -236,11 +199,11 @@ jobs:
         run: |
           set -euo pipefail
           TAG="apk-v${{ steps.prep.outputs.version_name }}-b${{ steps.prep.outputs.version_code }}"
-          APK_PATH="${{ steps.prep.outputs.build_dir }}/sisifo-treino.apk"
+          APK_PATH="${{ steps.prep.outputs.out_dir }}/sisifo-treino.apk"
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_PATH}" --clobber
           else
             gh release create "${TAG}" "${APK_PATH}" \
               --title "Sísifo Treino Android APK (${TAG})" \
-              --notes "APK Android (TWA) apontando para https://sisifo-treino.vercel.app. SHA-256: \`${{ steps.compile.outputs.apk_sha256 }}\`."
+              --notes "APK Android 100% offline (\`com.sisifo.treino\`). SHA-256: \`${{ steps.compile.outputs.apk_sha256 }}\`."
           fi
