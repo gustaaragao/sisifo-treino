@@ -1,6 +1,6 @@
 {
   "name": "sisifo-treino",
-  "version": "1.7.0",
+  "version": "2.0.0",
   "private": true,
   "main": "index.ts",
   "description": "Sísifo Treino — Aplicativo mobile Android e iOS 100% offline-first em React Native (Expo + TypeScript).",

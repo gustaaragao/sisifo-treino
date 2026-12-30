@@ -2,6 +2,30 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v2.0.0 (2026-12-30)
+
+> Alterações desde `v1.7.0`.
+
+### Mudanças incompatíveis
+- migrar base e camada de domínio para React Native (Expo + TypeScript) (`67fb943`)
+
+### Novidades
+- **rn:** migrar telas, navegação e App.tsx para React Native (`6415a40`)
+- **rn:** adicionar componentes de UI, SVGs anatômicos, animações e barras globais (`6e513b1`)
+- **rn:** migrar os 10 modais e index para React Native + TypeScript (`40dd669`)
+- **rn:** adicionar plugin Android nativo, migrador v1->v2, updater e workflows CI/CD (`e498178`)
+
+### Correções
+- **migration:** preservar flag de retry ao ir para background ou concluir onboarding (`a903631`)
+- **migration:** permitir retry após timeout/erro na migração v1.x -> v2.0 (`4993637`)
+
+### Manutenção e Documentação
+- **rn:** adicionar suíte Jest/RNTL, alinhar props e atualizar documentação v2.0 (`2fbfa36`)
+- Merge feat/rn-screens (`392b5cf`)
+- Merge feat/rn-modals (`7814c53`)
+- Merge feat/rn-ui-components (`c1b95d3`)
+- Merge feat/rn-native-ci (`10f966d`)
+
 ## v1.7.0 (2026-12-30)
 
 > Alterações desde `v1.6.1`.

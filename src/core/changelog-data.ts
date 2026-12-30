@@ -1,6 +1,46 @@
-import type { ChangelogEntry } from '@/types/models';
+import type { ChangelogEntry } from '../types/models';
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = Object.freeze([
+  {
+    version: 'v2.0.0',
+    date: '2026-12-30',
+    previousVersion: 'v1.7.0',
+    summary: 'Migrar base e camada de domínio para React Native (Expo + TypeScript).',
+    sections: [
+      {
+        category: 'breaking',
+        items: [
+          { scope: '', text: 'migrar base e camada de domínio para React Native (Expo + TypeScript)', hash: '67fb943' }
+        ]
+      },
+      {
+        category: 'feat',
+        items: [
+          { scope: 'rn', text: 'migrar telas, navegação e App.tsx para React Native', hash: '6415a40' },
+          { scope: 'rn', text: 'adicionar componentes de UI, SVGs anatômicos, animações e barras globais', hash: '6e513b1' },
+          { scope: 'rn', text: 'migrar os 10 modais e index para React Native + TypeScript', hash: '40dd669' },
+          { scope: 'rn', text: 'adicionar plugin Android nativo, migrador v1->v2, updater e workflows CI/CD', hash: 'e498178' }
+        ]
+      },
+      {
+        category: 'fix',
+        items: [
+          { scope: 'migration', text: 'preservar flag de retry ao ir para background ou concluir onboarding', hash: 'a903631' },
+          { scope: 'migration', text: 'permitir retry após timeout/erro na migração v1.x -> v2.0', hash: '4993637' }
+        ]
+      },
+      {
+        category: 'maintenance',
+        items: [
+          { scope: 'rn', text: 'adicionar suíte Jest/RNTL, alinhar props e atualizar documentação v2.0', hash: '2fbfa36' },
+          { scope: '', text: 'Merge feat/rn-screens', hash: '392b5cf' },
+          { scope: '', text: 'Merge feat/rn-modals', hash: '7814c53' },
+          { scope: '', text: 'Merge feat/rn-ui-components', hash: 'c1b95d3' },
+          { scope: '', text: 'Merge feat/rn-native-ci', hash: '10f966d' }
+        ]
+      }
+    ]
+  },
   {
     version: 'v1.7.0',
     date: '2026-12-30',
