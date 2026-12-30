@@ -1368,3 +1368,107 @@
   border: 1px solid var(--primary-border);
   box-shadow: var(--shadow-card);
 }
+
+/* === Tipos de série (W/D/F), barra de ações do exercício e presets === */
+.set-type-pill {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.set-type-pill:hover { background: var(--bg-surface-hover); }
+
+.set-type-warmup {
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.1);
+  color: #fde68a;
+}
+
+.set-type-dropset {
+  border-color: rgba(96, 165, 250, 0.45);
+  background: rgba(96, 165, 250, 0.12);
+  color: #bfdbfe;
+}
+
+.set-type-failure {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: #fca5a5;
+}
+
+.set-row-warmup {
+  border-style: dashed;
+  border-color: rgba(250, 204, 21, 0.32);
+}
+
+.badge-warmup-mini {
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  border-color: rgba(250, 204, 21, 0.4);
+  background: rgba(250, 204, 21, 0.1);
+  color: #fde68a;
+}
+
+.set-type-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.set-type-option {
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.set-type-option:hover { background: var(--bg-surface-hover); }
+.set-type-option.active { border-color: var(--primary-border); background: var(--primary-soft); }
+
+.exercise-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.exercise-actions-bar > .btn:not(.btn-icon) {
+  flex: 1 1 auto;
+}
+
+.rest-presets-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.checkbox-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+}

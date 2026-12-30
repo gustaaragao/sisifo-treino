@@ -1,9 +1,16 @@
+import { SET_TYPE_META } from '../core/constants.js';
 import { isStopwatchRunning } from '../services/workout-session.js';
 import { formatExerciseMetaLine, resolveExerciseMetadata } from '../utils/catalog-query.js';
 import { esc } from '../utils/format.js';
-import { formatLastTimeSummary, getLastExerciseHistory } from '../utils/workout-math.js';
+import {
+  formatLastTimeSummary,
+  getLastExerciseHistory,
+  isWarmupSet,
+  normalizeSetType
+} from '../utils/workout-math.js';
 
 export function renderPRBadges(setObj) {
+  if (isWarmupSet(setObj)) return '';
   return [
     setObj.prWeight ? '<span class="badge badge-gold">🏆 PR Carga</span>' : '',
     setObj.prReps ? '<span class="badge badge-gold">🏆 PR Reps</span>' : '',
@@ -11,17 +18,35 @@ export function renderPRBadges(setObj) {
   ].filter(Boolean).join('');
 }
 
-function renderSetRow(ex, exIdx, st, setIdx, { unit, step }) {
+function renderSetTypeButton(exIdx, setIdx, setObj, workingNumber) {
+  const type = normalizeSetType(setObj.setType);
+  const meta = SET_TYPE_META[type];
+  const labelText = type === 'normal' ? `Série ${workingNumber}` : `${meta.code} · ${meta.label}`;
+  return `
+    <button type="button"
+            class="set-type-pill set-type-${esc(type)}"
+            data-action="pick-set-type"
+            data-ex="${exIdx}"
+            data-set="${setIdx}"
+            aria-label="Tipo da série: ${esc(meta.label)}. Toque para alterar">
+      ${esc(labelText)}
+    </button>
+  `;
+}
+
+function renderSetRow(ex, exIdx, st, setIdx, { unit, step, workingNumber }) {
   const prBadges = renderPRBadges(st);
+  const type = normalizeSetType(st.setType);
+  const typeBtn = renderSetTypeButton(exIdx, setIdx, st, workingNumber);
 
   if (ex.type === 'timed') {
     const durStep = ex.durationUnit === 'min' ? 1 : 5;
     const swRunning = isStopwatchRunning(exIdx, setIdx);
     return `
-      <div class="set-row ${st.completed ? 'completed' : ''}" data-set-row="${exIdx}-${setIdx}">
+      <div class="set-row set-row-${esc(type)} ${st.completed ? 'completed' : ''}" data-set-row="${exIdx}-${setIdx}">
         <div class="set-row-top">
           <div class="set-label">
-            <span>Série ${setIdx + 1}</span>
+            ${typeBtn}
             <span data-pr-slot="${exIdx}-${setIdx}">${prBadges}</span>
           </div>
           <button type="button" class="remove-set-btn" data-action="remove-set" data-ex="${exIdx}" data-set="${setIdx}" aria-label="Remover série ${setIdx + 1}">✕</button>
@@ -47,10 +72,10 @@ function renderSetRow(ex, exIdx, st, setIdx, { unit, step }) {
   }
 
   return `
-    <div class="set-row ${st.completed ? 'completed' : ''}" data-set-row="${exIdx}-${setIdx}">
+    <div class="set-row set-row-${esc(type)} ${st.completed ? 'completed' : ''}" data-set-row="${exIdx}-${setIdx}">
       <div class="set-row-top">
         <div class="set-label">
-          <span>Série ${setIdx + 1}</span>
+          ${typeBtn}
           <span data-pr-slot="${exIdx}-${setIdx}">${prBadges}</span>
         </div>
         <button type="button" class="remove-set-btn" data-action="remove-set" data-ex="${exIdx}" data-set="${setIdx}" aria-label="Remover série ${setIdx + 1}">✕</button>
@@ -84,24 +109,43 @@ function renderSetRow(ex, exIdx, st, setIdx, { unit, step }) {
 
 export function renderExerciseCard(ex, exIdx, { sessions, session, step, exerciseLibrary = [] }) {
   const isOpen = session.expandedIndex === exIdx;
-  const doneCount = ex.sets.filter((s) => s.completed).length;
-  const allDone = ex.sets.length > 0 && doneCount === ex.sets.length;
-  const hasPR = ex.sets.some((s) => s.completed && (s.prWeight || s.prReps || s.prDuration));
+  const workingSets = ex.sets.filter((s) => !isWarmupSet(s));
+  const doneCount = workingSets.filter((s) => s.completed).length;
+  const totalWorking = workingSets.length;
+  const warmupCount = ex.sets.length - totalWorking;
+  const allDone = totalWorking > 0 && doneCount === totalWorking;
+  const hasPR = workingSets.some((s) => s.completed && (s.prWeight || s.prReps || s.prDuration));
   const history = getLastExerciseHistory(sessions, ex.name, session.id);
   const metaLine = formatExerciseMetaLine(resolveExerciseMetadata(ex, exerciseLibrary));
+
+  let workingSeq = 0;
+  const rowsHtml = isOpen
+    ? ex.sets.map((st, setIdx) => {
+      if (!isWarmupSet(st)) workingSeq += 1;
+      return renderSetRow(ex, exIdx, st, setIdx, {
+        unit: session.unit,
+        step,
+        workingNumber: workingSeq
+      });
+    }).join('')
+    : '';
+
+  const restLabel = ex.rest > 0 ? `${ex.rest}s` : 'Off';
 
   const bodyHtml = isOpen ? `
     <div class="exercise-card-body">
       <div class="last-time-box">${formatLastTimeSummary(history, session.unit)}</div>
-      ${ex.sets.map((st, setIdx) => renderSetRow(ex, exIdx, st, setIdx, { unit: session.unit, step })).join('')}
-      <div class="btn-row mt-2 mb-3">
+      ${rowsHtml}
+      <div class="exercise-actions-bar mt-2 mb-3">
         <button type="button" class="btn btn-secondary btn-sm" data-action="add-set" data-ex="${exIdx}">+ Série</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-action="manual-rest" data-sec="${ex.rest}" data-label="${esc(ex.name)}">⏱ ${ex.rest}s</button>
+        ${ex.type !== 'timed' ? `<button type="button" class="btn btn-secondary btn-sm" data-action="generate-warmup" data-ex="${exIdx}" aria-label="Gerar séries de aquecimento">🔥 Aquecer</button>` : ''}
+        <button type="button" class="btn btn-secondary btn-sm" data-action="manual-rest" data-sec="${ex.rest}" data-label="${esc(ex.name)}">⏱ ${esc(restLabel)}</button>
+        <button type="button" class="btn btn-icon" data-action="edit-ex-rest" data-ex="${exIdx}" aria-label="Ajustar descanso de ${esc(ex.name)}" title="Ajustar descanso">⚙</button>
         <button type="button" class="btn btn-secondary btn-sm" data-action="exercise-info" data-ex="${exIdx}" aria-label="Como fazer ${esc(ex.name)}">ⓘ Guia</button>
       </div>
       <div class="field" style="margin-bottom:0;">
-        <label for="ex-note-${exIdx}">Observações deste exercício</label>
-        <textarea id="ex-note-${exIdx}" class="textarea" style="min-height:60px;" placeholder="Ex.: banco no furo 3, pegada neutra, subiu fácil..." data-ex-note="${exIdx}">${esc(ex.notes || '')}</textarea>
+        <label for="ex-note-${exIdx}">Observações desta sessão</label>
+        <textarea id="ex-note-${exIdx}" class="textarea" style="min-height:60px;" placeholder="Ex.: carga subiu fácil, dor leve no ombro, cadência controlada..." data-ex-note="${exIdx}">${esc(ex.notes || '')}</textarea>
       </div>
     </div>
   ` : '';
@@ -113,13 +157,14 @@ export function renderExerciseCard(ex, exIdx, { sessions, session, step, exercis
           <div class="exercise-card-title">
             <span>${esc(ex.name)}</span>
             ${hasPR ? '<span class="badge badge-gold" style="padding:2px 8px;">🏆 PR</span>' : ''}
+            ${warmupCount > 0 ? `<span class="badge badge-warmup-mini">${warmupCount}W</span>` : ''}
           </div>
           <div class="exercise-card-sub">
-            ${metaLine ? `${esc(metaLine)} · ` : ''}Meta: ${ex.sets.length}×${esc(ex.repsTarget || (ex.type === 'timed' ? ex.durationUnit : 'reps'))} · ${ex.rest}s
+            ${metaLine ? `${esc(metaLine)} · ` : ''}Meta: ${totalWorking}×${esc(ex.repsTarget || (ex.type === 'timed' ? ex.durationUnit : 'reps'))} · ${esc(restLabel)}
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-          <span class="badge ${allDone ? 'badge-primary' : ''}" data-ex-count="${exIdx}">${doneCount}/${ex.sets.length} ${allDone ? '✓' : ''}</span>
+          <span class="badge ${allDone ? 'badge-primary' : ''}" data-ex-count="${exIdx}">${doneCount}/${totalWorking} ${allDone ? '✓' : ''}</span>
           <span style="color:var(--text-muted);font-size:0.9rem;">${isOpen ? '▲' : '▼'}</span>
         </div>
       </button>

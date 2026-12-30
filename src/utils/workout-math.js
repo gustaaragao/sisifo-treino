@@ -52,6 +52,55 @@ export function getWeekBounds(offsetWeeks = 0, referenceDate = new Date()) {
   return { start, end };
 }
 
+export function isWarmupSet(setObj) {
+  return setObj?.setType === 'warmup';
+}
+
+export function normalizeSetType(value) {
+  if (value === 'warmup' || value === 'dropset' || value === 'failure') return value;
+  return 'normal';
+}
+
+export function generateWarmupSets(workingWeight, { weightStep = 2.5, unit = 'kg' } = {}) {
+  const target = Number(workingWeight) || 0;
+  if (target <= 0) return [];
+  const step = Math.max(0.5, Number(weightStep) || 2.5);
+  const roundToStep = (val) => {
+    const rounded = Math.round(val / step) * step;
+    return Math.max(0, roundClean(rounded));
+  };
+
+  const lightThreshold = unit === 'lb' ? 45 : 20;
+  const midThreshold = unit === 'lb' ? 115 : 50;
+
+  let template;
+  if (target <= lightThreshold) {
+    template = [{ pct: 0.5, reps: 10 }];
+  } else if (target <= midThreshold) {
+    template = [
+      { pct: 0.5, reps: 8 },
+      { pct: 0.75, reps: 4 }
+    ];
+  } else {
+    template = [
+      { pct: 0.5, reps: 8 },
+      { pct: 0.7, reps: 5 },
+      { pct: 0.85, reps: 2 }
+    ];
+  }
+
+  const seen = new Set();
+  const result = [];
+  for (const item of template) {
+    const w = roundToStep(target * item.pct);
+    if (w >= target) continue;
+    if (seen.has(w)) continue;
+    seen.add(w);
+    result.push({ weight: w, reps: item.reps, setType: 'warmup' });
+  }
+  return result;
+}
+
 export function getLastExerciseHistory(sessions, exerciseName, excludeSessionId = null) {
   const key = (exerciseName || '').trim().toLowerCase();
   if (!key) return null;
@@ -63,11 +112,14 @@ export function getLastExerciseHistory(sessions, exerciseName, excludeSessionId 
   for (const sess of sorted) {
     const ex = (sess.exercises || []).find((e) => (e.name || '').trim().toLowerCase() === key);
     if (ex && ex.sets && ex.sets.some((st) => st.completed)) {
+      const allCompleted = ex.sets.filter((st) => st.completed);
+      const workingCompleted = allCompleted.filter((st) => !isWarmupSet(st));
       return {
         session: sess,
         unit: sess.unit || 'kg',
         exercise: ex,
-        completedSets: ex.sets.filter((st) => st.completed)
+        completedSets: workingCompleted.length > 0 ? workingCompleted : allCompleted,
+        allCompletedSets: allCompleted
       };
     }
   }
@@ -104,7 +156,7 @@ export function getHistoricalRecords(sessions, exerciseName, displayUnit, exclud
     for (const ex of sess.exercises || []) {
       if ((ex.name || '').trim().toLowerCase() !== key) continue;
       for (const st of ex.sets || []) {
-        if (!st.completed) continue;
+        if (!st.completed || isWarmupSet(st)) continue;
         hasHistory = true;
         if (ex.type === 'timed') {
           const sec = durationToSeconds(st.duration, ex.durationUnit);
@@ -124,7 +176,7 @@ export function getHistoricalRecords(sessions, exerciseName, displayUnit, exclud
 }
 
 export function evaluateSetPR(sessions, exercise, setObj, displayUnit, excludeSessionId = null) {
-  if (!setObj.completed) {
+  if (!setObj.completed || isWarmupSet(setObj)) {
     return { prWeight: false, prReps: false, prDuration: false };
   }
 
@@ -170,10 +222,17 @@ export function computeSessionStats(session, targetUnit = null) {
   let totalVolume = 0;
   let completedSets = 0;
   let totalSets = 0;
+  let warmupCompletedSets = 0;
+  let warmupTotalSets = 0;
   let prCount = 0;
 
   for (const ex of session.exercises || []) {
     for (const st of ex.sets || []) {
+      if (isWarmupSet(st)) {
+        warmupTotalSets += 1;
+        if (st.completed) warmupCompletedSets += 1;
+        continue;
+      }
       totalSets += 1;
       if (st.completed) {
         completedSets += 1;
@@ -193,6 +252,8 @@ export function computeSessionStats(session, targetUnit = null) {
     totalVolume: Math.round(totalVolume * 10) / 10,
     completedSets,
     totalSets,
+    warmupCompletedSets,
+    warmupTotalSets,
     prCount
   };
 }

@@ -1,4 +1,4 @@
-import { DAY_NAMES_SHORT } from '../core/constants.js';
+import { DAY_NAMES_SHORT, REST_PRESETS, SET_TYPE_META, WEIGHT_STEP_OPTIONS } from '../core/constants.js';
 import { store } from '../core/store.js';
 import { renderExerciseCard, renderPRBadges } from '../components/exercise-card.js';
 import { getModal } from '../components/modal-dialog.js';
@@ -8,17 +8,21 @@ import { restTimer } from '../services/rest-timer.js';
 import {
   addSetToExercise,
   commitFinishedSession,
+  copySetValuesToPending,
   discardActiveSession,
   getRunningStopwatches,
+  insertWarmupSetsForExercise,
   removeSetFromExercise,
+  setExerciseSetType,
   stepSetField,
   toggleExerciseStopwatch,
   toggleSetCompleted,
   updateExerciseNote,
+  updateExerciseRest,
   updateSetField
 } from '../services/workout-session.js';
 import { esc, formatClock, formatDurationHuman, formatNumber, formatVolume } from '../utils/format.js';
-import { computeSessionStats } from '../utils/workout-math.js';
+import { computeSessionStats, isWarmupSet, normalizeSetType } from '../utils/workout-math.js';
 import { promptAndStartWorkout } from './home-view.js';
 
 function updateLiveBadges(container, exIdx, setIdx) {
@@ -31,11 +35,12 @@ function updateLiveBadges(container, exIdx, setIdx) {
     const prSlot = container.querySelector(`[data-pr-slot="${exIdx}-${setIdx}"]`);
     if (prSlot) prSlot.innerHTML = renderPRBadges(st);
 
-    const doneCount = ex.sets.filter((s) => s.completed).length;
-    const allDone = ex.sets.length > 0 && doneCount === ex.sets.length;
+    const workingSets = ex.sets.filter((s) => !isWarmupSet(s));
+    const doneCount = workingSets.filter((s) => s.completed).length;
+    const allDone = workingSets.length > 0 && doneCount === workingSets.length;
     const exCountEl = container.querySelector(`[data-ex-count="${exIdx}"]`);
     if (exCountEl) {
-      exCountEl.textContent = `${doneCount}/${ex.sets.length} ${allDone ? '✓' : ''}`.trim();
+      exCountEl.textContent = `${doneCount}/${workingSets.length} ${allDone ? '✓' : ''}`.trim();
       exCountEl.classList.toggle('badge-primary', allDone);
     }
     const cardEl = container.querySelector(`[data-ex-card="${exIdx}"]`);
@@ -47,6 +52,121 @@ function updateLiveBadges(container, exIdx, setIdx) {
   const volBadge = container.querySelector('#active-vol-badge');
   if (setsBadge) setsBadge.textContent = `${stats.completedSets}/${stats.totalSets} séries`;
   if (volBadge) volBadge.textContent = formatVolume(stats.totalVolume, sess.unit);
+}
+
+function openSetTypeModal(exIdx, setIdx) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  const st = ex?.sets?.[setIdx];
+  if (!ex || !st) return;
+
+  const currentType = normalizeSetType(st.setType);
+  const hasPendingAfter = ex.sets.slice(setIdx + 1).some((s) => !s.completed && !isWarmupSet(s));
+  const modal = getModal();
+
+  const optionsHtml = Object.entries(SET_TYPE_META).map(([key, meta]) => `
+    <button type="button"
+            class="set-type-option ${currentType === key ? 'active' : ''}"
+            data-pick-type="${esc(key)}">
+      <span class="set-type-pill set-type-${esc(key)}">${esc(meta.code || 'N')}</span>
+      <span style="min-width:0;flex:1;text-align:left;">
+        <strong style="display:block;font-size:0.95rem;">${esc(meta.label)}</strong>
+        <span class="text-xs text-muted">${esc(meta.desc)}</span>
+      </span>
+      ${currentType === key ? '<span class="badge badge-primary">Atual</span>' : ''}
+    </button>
+  `).join('');
+
+  modal.open(`
+    <div class="modal-header">
+      <h2 class="modal-title">Tipo de série e atalhos</h2>
+      <button type="button" class="btn-icon" data-modal-action="close" aria-label="Fechar">✕</button>
+    </div>
+    <div class="set-type-sheet-list">
+      ${optionsHtml}
+    </div>
+    ${hasPendingAfter ? `
+      <div class="mt-3" style="padding-top:12px;border-top:1px solid var(--border);">
+        <button type="button" class="btn btn-secondary btn-block" id="btn-copy-set-pending">
+          ↓ Copiar valores desta série para as pendentes
+        </button>
+      </div>
+    ` : ''}
+  `, {
+    onMount(sheet) {
+      sheet.addEventListener('click', (e) => {
+        const opt = e.target.closest('[data-pick-type]');
+        if (opt) {
+          const picked = opt.dataset.pickType;
+          setExerciseSetType(exIdx, setIdx, picked);
+          modal.close();
+          showToast(`Série marcada como ${SET_TYPE_META[picked].label}.`);
+        }
+      });
+      sheet.querySelector('#btn-copy-set-pending')?.addEventListener('click', () => {
+        const count = copySetValuesToPending(exIdx, setIdx);
+        modal.close();
+        if (count > 0) showToast(`Valores copiados para ${count} série(s) pendente(s).`);
+      });
+    }
+  });
+}
+
+function openExerciseRestModal(exIdx) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  if (!ex) return;
+
+  const modal = getModal();
+  const canSavePlan = Boolean(sess.workoutId);
+
+  modal.open(`
+    <div class="modal-header">
+      <h2 class="modal-title">Descanso · ${esc(ex.name)}</h2>
+      <button type="button" class="btn-icon" data-modal-action="close" aria-label="Fechar">✕</button>
+    </div>
+    <p class="text-sm text-muted mb-3">Escolha o tempo de descanso automático após cada série válida deste exercício.</p>
+    <div class="rest-presets-grid mb-3">
+      ${REST_PRESETS.map((sec) => `
+        <button type="button" class="filter-chip ${ex.rest === sec ? 'active' : ''}" data-rest-preset="${sec}">
+          ${sec === 0 ? 'Desligado' : `${sec}s`}
+        </button>
+      `).join('')}
+    </div>
+    <div class="field">
+      <label for="custom-rest-sec">Personalizado (segundos)</label>
+      <input id="custom-rest-sec" type="number" inputmode="numeric" min="0" max="600" class="input" value="${esc(ex.rest)}" />
+    </div>
+    ${canSavePlan ? `
+      <label class="checkbox-row mb-3">
+        <input type="checkbox" id="save-rest-plan" />
+        <span class="text-sm">Atualizar também o descanso padrão na ficha</span>
+      </label>
+    ` : ''}
+    <div class="btn-row">
+      <button type="button" class="btn btn-secondary" data-modal-action="close">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btn-save-rest">Aplicar</button>
+    </div>
+  `, {
+    onMount(sheet) {
+      const inp = sheet.querySelector('#custom-rest-sec');
+      const savePlanChk = sheet.querySelector('#save-rest-plan');
+      sheet.addEventListener('click', (e) => {
+        const preset = e.target.closest('[data-rest-preset]');
+        if (!preset) return;
+        const sec = Number(preset.dataset.restPreset);
+        if (inp) inp.value = sec;
+        sheet.querySelectorAll('[data-rest-preset]').forEach((el) => el.classList.toggle('active', el === preset));
+      });
+      sheet.querySelector('#btn-save-rest')?.addEventListener('click', () => {
+        const val = Math.max(0, Math.floor(Number(inp?.value) || 0));
+        const saveToPlan = Boolean(savePlanChk?.checked);
+        updateExerciseRest(exIdx, val, { saveToPlan });
+        modal.close();
+        showToast(val > 0 ? `Descanso ajustado para ${val}s.` : 'Descanso automático desligado para este exercício.');
+      });
+    }
+  });
 }
 
 function promptFinishWorkout() {
@@ -202,13 +322,28 @@ export function mountWorkoutView(container) {
     } else if (action === 'discard-workout') {
       promptDiscardWorkout();
     } else if (action === 'quick-toggle-step') {
-      store.state.settings.weightStep = store.state.settings.weightStep === 2.5 ? 1 : 2.5;
-      showToast(`Incremento ajustado para ±${formatNumber(store.state.settings.weightStep, 1)} ${sess.unit}`);
+      const idx = WEIGHT_STEP_OPTIONS.indexOf(Number(store.state.settings.weightStep));
+      const next = WEIGHT_STEP_OPTIONS[(idx + 1) % WEIGHT_STEP_OPTIONS.length];
+      store.state.settings.weightStep = next;
+      showToast(`Incremento ajustado para ±${formatNumber(next, 1)} ${sess.unit}`);
       store.persist({ render: true });
     } else if (action === 'toggle-ex-card') {
       const exIdx = Number(btn.dataset.ex);
       sess.expandedIndex = sess.expandedIndex === exIdx ? -1 : exIdx;
       store.persist({ render: true });
+    } else if (action === 'pick-set-type') {
+      openSetTypeModal(Number(btn.dataset.ex), Number(btn.dataset.set));
+    } else if (action === 'generate-warmup') {
+      const res = insertWarmupSetsForExercise(Number(btn.dataset.ex));
+      if (res.added > 0) {
+        showToast(`${res.added} série(s) de aquecimento gerada(s) para ${formatNumber(res.workingWeight)} ${sess.unit}!`);
+      } else if (res.reason === 'no-weight') {
+        showToast('Defina a carga da 1ª série válida antes de gerar aquecimento.', true);
+      } else {
+        showToast('Carga muito baixa para gerar rampa de aquecimento.', true);
+      }
+    } else if (action === 'edit-ex-rest') {
+      openExerciseRestModal(Number(btn.dataset.ex));
     } else if (action === 'step-val') {
       const exIdx = Number(btn.dataset.ex);
       const setIdx = Number(btn.dataset.set);
@@ -222,7 +357,9 @@ export function mountWorkoutView(container) {
     } else if (action === 'toggle-set') {
       const res = toggleSetCompleted(Number(btn.dataset.ex), Number(btn.dataset.set));
       if (res?.completed) {
-        showToast(res.gotPR ? '🏆 Novo recorde pessoal! Série salva.' : 'Série concluída e salva!');
+        if (res.gotPR) showToast('🏆 Novo recorde pessoal! Série salva.');
+        else if (res.restSkipped === 'dropset') showToast('Drop set salvo! Descanso pulado automaticamente.');
+        else showToast('Série concluída e salva!');
       }
     } else if (action === 'toggle-ex-sw') {
       const started = toggleExerciseStopwatch(Number(btn.dataset.ex), Number(btn.dataset.set));
@@ -236,7 +373,8 @@ export function mountWorkoutView(container) {
         showToast('Mantenha pelo menos 1 série no exercício.', true);
       }
     } else if (action === 'manual-rest') {
-      restTimer.start(Number(btn.dataset.sec), `Descanso · ${btn.dataset.label || ''}`);
+      const sec = Number(btn.dataset.sec);
+      restTimer.start(sec > 0 ? sec : store.state.settings.defaultRest || 90, `Descanso · ${btn.dataset.label || ''}`);
     } else if (action === 'exercise-info') {
       const ex = sess.exercises?.[Number(btn.dataset.ex)];
       if (ex) openExerciseDetailModal(ex, { initialTab: 'howto' });

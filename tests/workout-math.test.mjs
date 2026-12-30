@@ -9,6 +9,7 @@ import {
   computeWeeklySummary,
   convertWeight,
   evaluateSetPR,
+  generateWarmupSets,
   getLastExerciseHistory
 } from '../src/utils/workout-math.js';
 
@@ -95,4 +96,65 @@ test('formatadores e parseBackupJSON protegem contra HTML e JSON inválido', () 
   assert.throws(() => parseBackupJSON('{}'));
   const valid = parseBackupJSON(JSON.stringify({ data: createDefaultState() }));
   assert.equal(valid.plans.length, 1);
+});
+
+test('séries de aquecimento (warmup) são excluídas de volume, PRs e histórico de trabalho', () => {
+  const sessionWithWarmup = {
+    id: 's_w1',
+    unit: 'kg',
+    finishedAt: '2026-12-02T10:00:00.000Z',
+    exercises: [
+      {
+        name: 'Agachamento livre',
+        type: 'strength',
+        sets: [
+          { setType: 'warmup', weight: 40, reps: 8, completed: true },
+          { setType: 'warmup', weight: 70, reps: 4, completed: true },
+          { setType: 'normal', weight: 100, reps: 6, completed: true },
+          { setType: 'failure', weight: 100, reps: 7, completed: true }
+        ]
+      }
+    ]
+  };
+
+  const stats = computeSessionStats(sessionWithWarmup, 'kg');
+  assert.equal(stats.completedSets, 2);
+  assert.equal(stats.totalSets, 2);
+  assert.equal(stats.warmupCompletedSets, 2);
+  assert.equal(stats.warmupTotalSets, 2);
+  assert.equal(stats.totalVolume, 100 * 6 + 100 * 7);
+
+  // Última vez filtra aquecimentos para pré-preencher séries válidas
+  const last = getLastExerciseHistory([sessionWithWarmup], 'Agachamento livre');
+  assert.equal(last.completedSets.length, 2);
+  assert.equal(last.completedSets[0].weight, 100);
+
+  // Série marcada como warmup nunca dispara PR
+  const warmupPr = evaluateSetPR(
+    [sessionWithWarmup],
+    { name: 'Agachamento livre', type: 'strength' },
+    { setType: 'warmup', weight: 150, reps: 10, completed: true },
+    'kg'
+  );
+  assert.equal(warmupPr.prWeight, false);
+  assert.equal(warmupPr.prReps, false);
+});
+
+test('generateWarmupSets cria rampa progressiva arredondada ao passo e sem duplicatas', () => {
+  const heavy = generateWarmupSets(100, { weightStep: 2.5, unit: 'kg' });
+  assert.equal(heavy.length, 3);
+  assert.deepEqual(
+    heavy.map((s) => [s.weight, s.reps, s.setType]),
+    [[50, 8, 'warmup'], [70, 5, 'warmup'], [85, 2, 'warmup']]
+  );
+
+  const mid = generateWarmupSets(40, { weightStep: 2.5, unit: 'kg' });
+  assert.equal(mid.length, 2);
+  assert.deepEqual(mid.map((s) => s.weight), [20, 30]);
+
+  const light = generateWarmupSets(16, { weightStep: 2, unit: 'kg' });
+  assert.equal(light.length, 1);
+  assert.equal(light[0].weight, 8);
+
+  assert.deepEqual(generateWarmupSets(0), []);
 });
