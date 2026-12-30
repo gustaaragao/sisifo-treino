@@ -1,5 +1,10 @@
 import { APP_DOMAIN, TABS } from '../core/constants.js';
-import { buildLibraryFromWorkouts, createDefaultWorkouts, DEFAULT_PLAN_NAME } from '../core/default-data.js';
+import {
+  buildLibraryFromWorkouts,
+  createDefaultRestDays,
+  createDefaultWorkouts,
+  DEFAULT_PLAN_NAME
+} from '../core/default-data.js';
 import { storage } from '../core/storage.js';
 import { store } from '../core/store.js';
 import { getModal } from '../components/modal-dialog.js';
@@ -34,6 +39,7 @@ import { convertWeight } from '../utils/workout-math.js';
 const REASON_LABELS = {
   workout_finish: 'Treino salvo',
   before_import: 'Antes de importar',
+  before_migration: 'Antes de atualizar ficha',
   before_wipe: 'Antes de apagar tudo',
   before_restore: 'Antes de restaurar',
   manual: 'Manual'
@@ -544,6 +550,7 @@ export function mountSettingsView(container) {
             id: uid('plan'),
             name: DEFAULT_PLAN_NAME,
             updatedAt: new Date().toISOString(),
+            restDays: createDefaultRestDays(),
             workouts
           };
           store.state.plans.push(restored);

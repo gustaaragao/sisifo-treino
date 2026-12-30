@@ -1,5 +1,38 @@
+export const STATE_SCHEMA_VERSION = 2;
 export const DEFAULT_PLAN_ID = 'plan_default_ppl_ul';
 export const DEFAULT_PLAN_NAME = 'PPL + Upper/Lower 5x (Padrão)';
+export const LEGACY_DEFAULT_PLAN_ID = 'plan_default_ul';
+
+const LEGACY_UL_WORKOUT_COUNTS = Object.freeze({
+  w_upper_a: 6,
+  w_lower_a: 6,
+  w_upper_b: 6,
+  w_lower_b: 6,
+  w_upper_c: 5,
+  w_lower_c: 5
+});
+
+export function createDefaultRestDays() {
+  return {
+    4: 'Descanso (musculação) · Opcional: corrida moderada/contínua (25–40 min, Zona 2) ou descanso total.',
+    0: 'Descanso ativo · Caminhada leve, mobilidade ou corrida leve (se não correu na quinta-feira).'
+  };
+}
+
+export function isUntouchedLegacyDefaultPlan(plan) {
+  if (!plan || plan.id !== LEGACY_DEFAULT_PLAN_ID) return false;
+  if ((plan.name || '').trim() !== 'Upper/Lower 6x (Padrão)') return false;
+  const workouts = Array.isArray(plan.workouts) ? plan.workouts : [];
+  const expectedIds = Object.keys(LEGACY_UL_WORKOUT_COUNTS);
+  if (workouts.length !== expectedIds.length) return false;
+  return workouts.every((w, i) => {
+    const id = expectedIds[i];
+    if (w?.id !== id) return false;
+    const exercises = Array.isArray(w.exercises) ? w.exercises : [];
+    return exercises.length === LEGACY_UL_WORKOUT_COUNTS[id]
+      && exercises.every((ex) => typeof ex?.id === 'string' && ex.id.startsWith('ex_'));
+  });
+}
 
 export function createDefaultWorkouts() {
   return [
@@ -119,20 +152,23 @@ export function buildLibraryFromWorkouts(workouts, existing = []) {
   return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
-export function createDefaultState() {
-  const workouts = createDefaultWorkouts();
+export function createDefaultPlan() {
   return {
-    version: 1,
+    id: DEFAULT_PLAN_ID,
+    name: DEFAULT_PLAN_NAME,
+    updatedAt: new Date().toISOString(),
+    restDays: createDefaultRestDays(),
+    workouts: createDefaultWorkouts()
+  };
+}
+
+export function createDefaultState() {
+  const defaultPlan = createDefaultPlan();
+  return {
+    version: STATE_SCHEMA_VERSION,
     activePlanId: DEFAULT_PLAN_ID,
-    plans: [
-      {
-        id: DEFAULT_PLAN_ID,
-        name: DEFAULT_PLAN_NAME,
-        updatedAt: new Date().toISOString(),
-        workouts
-      }
-    ],
-    exerciseLibrary: buildLibraryFromWorkouts(workouts),
+    plans: [defaultPlan],
+    exerciseLibrary: buildLibraryFromWorkouts(defaultPlan.workouts),
     sessions: [],
     activeSession: null,
     settings: {

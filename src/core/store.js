@@ -1,15 +1,52 @@
 import { TABS } from './constants.js';
-import { buildLibraryFromWorkouts, createDefaultState } from './default-data.js';
+import {
+  buildLibraryFromWorkouts,
+  createDefaultPlan,
+  createDefaultRestDays,
+  createDefaultState,
+  DEFAULT_PLAN_ID,
+  DEFAULT_PLAN_NAME,
+  isUntouchedLegacyDefaultPlan,
+  STATE_SCHEMA_VERSION
+} from './default-data.js';
 import { storage } from './storage.js';
 
 export function normalizeState(raw) {
   const def = createDefaultState();
   if (!raw || typeof raw !== 'object') return def;
 
+  const rawVersion = Number(raw.version) || 1;
+  let plans = Array.isArray(raw.plans) && raw.plans.length > 0 ? [...raw.plans] : def.plans;
+  let activePlanId = raw.activePlanId || def.activePlanId;
+
+  // Migração única v1 -> v2: garante a ficha padrão PPL + Upper/Lower 5x (Low Volume)
+  // para usuários com estado salvo anterior sem perder histórico nem fichas customizadas.
+  if (rawVersion < STATE_SCHEMA_VERSION) {
+    const hasNewDefault = plans.some(
+      (p) => p && (p.id === DEFAULT_PLAN_ID || (p.name || '').trim() === DEFAULT_PLAN_NAME)
+    );
+    if (!hasNewDefault) {
+      const nextDefaultPlan = createDefaultPlan();
+      const untouchedLegacyIdx = plans.findIndex((p) => isUntouchedLegacyDefaultPlan(p));
+      if (untouchedLegacyIdx >= 0) {
+        plans[untouchedLegacyIdx] = nextDefaultPlan;
+      } else {
+        plans = [nextDefaultPlan, ...plans];
+      }
+      activePlanId = DEFAULT_PLAN_ID;
+    } else {
+      plans = plans.map((p) =>
+        p && (p.id === DEFAULT_PLAN_ID || (p.name || '').trim() === DEFAULT_PLAN_NAME) && !p.restDays
+          ? { ...p, restDays: createDefaultRestDays() }
+          : p
+      );
+    }
+  }
+
   const merged = {
-    version: 1,
-    activePlanId: raw.activePlanId || def.activePlanId,
-    plans: Array.isArray(raw.plans) && raw.plans.length > 0 ? raw.plans : def.plans,
+    version: STATE_SCHEMA_VERSION,
+    activePlanId,
+    plans,
     exerciseLibrary: Array.isArray(raw.exerciseLibrary) ? raw.exerciseLibrary : [],
     sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
     activeSession: raw.activeSession || null,
@@ -49,7 +86,17 @@ class AppStore {
   async init() {
     const loaded = await storage.load();
     if (loaded) {
+      const needsMigration = (Number(loaded.version) || 1) < STATE_SCHEMA_VERSION;
+      if (needsMigration) {
+        await storage.saveSnapshot(loaded, {
+          reason: 'before_migration',
+          label: 'Antes de atualizar ficha padrão'
+        }).catch(() => {});
+      }
       this.state = normalizeState(loaded);
+      if (needsMigration) {
+        storage.save(this.state);
+      }
     } else {
       this.state = createDefaultState();
       storage.save(this.state);

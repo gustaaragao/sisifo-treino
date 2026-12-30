@@ -6,7 +6,7 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "activePlanId": "plan_default_ppl_ul",
   "plans": [ /* Plan[] */ ],
   "exerciseLibrary": [ /* ExerciseLibraryItem[] */ ],
@@ -29,6 +29,7 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
 - `id` (`string`): identificador único.
 - `name` (`string`): nome amigável da ficha (ex.: `"PPL + Upper/Lower 5x (Padrão)"`).
 - `updatedAt` (`ISOString`): data da última alteração.
+- `restDays` (`Record<number, string>`, opcional): recomendações opcionais de descanso/cardio por dia da semana (`0` = Domingo, `4` = Quinta, etc.), exibidas na Home e em Fichas quando o dia não tem treino de musculação.
 - `workouts` (`Workout[]`): lista de treinos pertencentes à ficha.
 
 ### `Workout` (Treino)
@@ -83,7 +84,7 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
 
 ### Cofre Local de Auto-Snapshots (`IndexedDB v2` — store `snapshots`)
 - Além do object store principal `kv` (`state`), o banco `SisifoTreinoDB` (v2) mantém o store `snapshots` (`keyPath: "id"`, índice `by_createdAt`) com retenção automática dos últimos **`8` pontos de restauração** (e fallback em `localStorage` chave `sisifo_treino_snapshots_v1` se IndexedDB estiver indisponível).
-- Gatilhos automáticos: conclusão de treino (`workout_finish`), antes de importar backup (`before_import`), antes de restaurar snapshot (`before_restore`) e antes de apagar todos os dados (`before_wipe`, preservando os snapshots para desfazer exclusão acidental).
+- Gatilhos automáticos: conclusão de treino (`workout_finish`), antes de importar backup (`before_import`), antes de migração automática de ficha padrão (`before_migration`), antes de restaurar snapshot (`before_restore`) e antes de apagar todos os dados (`before_wipe`, preservando os snapshots para desfazer exclusão acidental).
 
 ## 3. Regras de Negócio e Invariantes
 
@@ -93,4 +94,4 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
    - **PR Carga:** `weight > maxHistoricalWeight` com `reps > 0`.
    - **PR Reps:** para carga `> 0`, `reps` superior ao melhor histórico em séries com carga `>= weight` (ou superior ao máximo geral se carga inédita); para peso corporal (`weight === 0`), `reps > maxHistoricalReps`.
    - **PR Tempo:** `durationToSeconds(duration, unit) > maxHistoricalDurationSec`.
-4. **Compatibilidade retroativa:** `normalizeState(raw)` em `src/core/store.js` garante valores padrão para qualquer propriedade nova adicionada em versões futuras do app.
+4. **Compatibilidade retroativa e migração automática (`v1` → `v2`):** `normalizeState(raw)` em `src/core/store.js` garante valores padrão para qualquer propriedade nova e executa migração única de estados `version: 1` para `version: 2`, garantindo a ficha padrão `PPL + Upper/Lower 5x (Padrão)` (`plan_default_ppl_ul`) como ficha ativa sem perder histórico de sessões nem fichas customizadas (substituindo apenas a ficha legada `plan_default_ul` não editada e salvando snapshot `before_migration` no Cofre Local antes de persistir).

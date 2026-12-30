@@ -113,6 +113,7 @@ export function mountHomeView(container) {
       </section>
     `;
   } else {
+    const restDayNote = activePlan?.restDays?.[todayDay];
     todayCardHtml = `
       <section class="card" aria-label="Dia de descanso">
         <div class="section-label">
@@ -120,9 +121,12 @@ export function mountHomeView(container) {
           <span class="badge badge-accent">Descanso</span>
         </div>
         <h2 style="margin:0 0 6px;font-size:1.25rem;">Dia de recuperação</h2>
-        <p class="text-muted text-sm" style="margin:0 0 12px;">
-          Nenhum treino programado para hoje na ficha <strong>${esc(activePlan?.name || '')}</strong>. Se quiser treinar mesmo assim, escolha um treino abaixo.
+        <p class="text-muted text-sm" style="margin:0 0 ${restDayNote ? '8px' : '12px'};">
+          ${restDayNote
+            ? esc(restDayNote)
+            : `Nenhum treino programado para hoje na ficha <strong>${esc(activePlan?.name || '')}</strong>. Se quiser treinar mesmo assim, escolha um treino abaixo.`}
         </p>
+        ${restDayNote ? `<p class="text-xs text-muted" style="margin:0;">Ficha <strong>${esc(activePlan?.name || '')}</strong> · Se quiser treinar mesmo assim, escolha um treino abaixo.</p>` : ''}
       </section>
     `;
   }

@@ -1,4 +1,4 @@
-import { DAY_NAMES_FULL, DAY_NAMES_SHORT } from '../core/constants.js';
+import { DAY_NAMES_FULL, DAY_NAMES_SHORT, WEEK_ORDER } from '../core/constants.js';
 import { store } from '../core/store.js';
 import { getModal } from '../components/modal-dialog.js';
 import { openExerciseDetailModal } from '../components/modals/exercise-detail-modal.js';
@@ -269,6 +269,24 @@ export function mountPlansView(container) {
           </div>
         `;
       }).join('')}
+      ${(() => {
+        const plannedDays = new Set(workouts.flatMap((w) => w.days || []));
+        const restEntries = WEEK_ORDER
+          .filter((d) => !plannedDays.has(d) && activePlan.restDays?.[d])
+          .map((d) => ({ day: d, note: activePlan.restDays[d] }));
+        if (!restEntries.length) return '';
+        return `
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+            <div class="text-xs text-muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;">Dias de descanso &amp; cardio</div>
+            ${restEntries.map((item) => `
+              <div class="text-xs text-muted" style="display:flex;align-items:flex-start;gap:8px;margin-bottom:6px;">
+                <span class="badge badge-accent" style="padding:2px 8px;flex-shrink:0;">${DAY_NAMES_SHORT[item.day]}</span>
+                <span>${esc(item.note)}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      })()}
     </section>
   `;
 

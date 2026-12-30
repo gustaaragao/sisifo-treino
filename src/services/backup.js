@@ -3,7 +3,8 @@ import {
   buildLibraryFromWorkouts,
   createDefaultWorkouts,
   DEFAULT_PLAN_ID,
-  DEFAULT_PLAN_NAME
+  DEFAULT_PLAN_NAME,
+  STATE_SCHEMA_VERSION
 } from '../core/default-data.js';
 import { formatTimeHM, roundClean, toDateInputValue } from '../utils/format.js';
 import { uid } from '../utils/id.js';
@@ -232,7 +233,7 @@ export function mergeBackupState(currentState, incomingState, { createId = uid }
   const mergedLibrary = buildLibraryFromWorkouts(allWorkouts, combinedExistingLib);
 
   const mergedState = {
-    version: 1,
+    version: STATE_SCHEMA_VERSION,
     activePlanId: cur.activePlanId || mergedPlans[0]?.id || DEFAULT_PLAN_ID,
     plans: mergedPlans,
     exerciseLibrary: mergedLibrary,
