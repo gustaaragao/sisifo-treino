@@ -128,6 +128,7 @@ export class OnboardingTourElement extends HTMLElement {
   handleKeyDown(e) {
     const tour = getOnboardingState();
     if (!tour.active) return;
+    if (document.querySelector('app-modal .modal-backdrop.open')) return;
     if (isEditableElement(document.activeElement)) return;
 
     if (e.key === 'Escape') {
@@ -227,21 +228,25 @@ export class OnboardingTourElement extends HTMLElement {
         <div class="onboarding-backdrop" aria-hidden="true"></div>
         <div class="onboarding-spotlight" aria-hidden="true"></div>
         <div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboarding-tour-title" tabindex="-1">
-          <div class="onboarding-top-row">
-            <span class="onboarding-counter tabular">Passo ${stepIndex + 1} de ${totalSteps}</span>
-            <button type="button" class="btn btn-ghost btn-sm onboarding-skip-btn" data-tour-action="skip">Pular</button>
+          <div class="onboarding-card-head">
+            <div class="onboarding-top-row">
+              <span class="onboarding-counter tabular">Passo ${stepIndex + 1} de ${totalSteps}</span>
+              <button type="button" class="btn btn-ghost btn-sm onboarding-skip-btn" data-tour-action="skip">Pular</button>
+            </div>
+            <div class="onboarding-progress" role="progressbar" aria-valuemin="1" aria-valuemax="${totalSteps}" aria-valuenow="${stepIndex + 1}" aria-label="Progresso do tour">
+              <div class="onboarding-progress-fill" style="width:${progressPct}%;"></div>
+            </div>
           </div>
-          <div class="onboarding-progress" role="progressbar" aria-valuemin="1" aria-valuemax="${totalSteps}" aria-valuenow="${stepIndex + 1}" aria-label="Progresso do tour">
-            <div class="onboarding-progress-fill" style="width:${progressPct}%;"></div>
+          <div class="onboarding-body">
+            <h2 id="onboarding-tour-title" class="onboarding-title">${esc(step.title)}</h2>
+            <p class="onboarding-desc">${esc(step.description)}</p>
+            ${tips.length ? `
+              <ul class="onboarding-tips">
+                ${tips.map((tip) => `<li>${esc(tip)}</li>`).join('')}
+              </ul>
+            ` : ''}
+            ${setupHtml}
           </div>
-          <h2 id="onboarding-tour-title" class="onboarding-title">${esc(step.title)}</h2>
-          <p class="onboarding-desc">${esc(step.description)}</p>
-          ${tips.length ? `
-            <ul class="onboarding-tips">
-              ${tips.map((tip) => `<li>${esc(tip)}</li>`).join('')}
-            </ul>
-          ` : ''}
-          ${setupHtml}
           <div class="onboarding-actions">
             <button type="button" class="btn btn-secondary onboarding-nav-btn" data-tour-action="prev" ${isFirst ? 'disabled' : ''}>Anterior</button>
             ${isLast
@@ -296,8 +301,9 @@ export class OnboardingTourElement extends HTMLElement {
     }
 
     const maxCardWidth = Math.max(260, Math.min(420, vw - VIEWPORT_MARGIN * 2));
+    const maxViewportCardHeight = Math.max(120, vh - VIEWPORT_MARGIN * 2);
     card.style.width = `${maxCardWidth}px`;
-    card.style.maxHeight = `${Math.max(220, vh - VIEWPORT_MARGIN * 2)}px`;
+    card.style.maxHeight = `${maxViewportCardHeight}px`;
 
     if (!rect) {
       backdrop.classList.add('is-visible');
@@ -324,38 +330,66 @@ export class OnboardingTourElement extends HTMLElement {
     spotlight.style.width = `${Math.round(spotWidth)}px`;
     spotlight.style.height = `${Math.round(spotHeight)}px`;
 
-    // Mede altura real do card para ancorar abaixo ou acima sem cobrir o alvo
+    // Mede altura natural do card (resetando maxHeight para o máximo da viewport antes de medir)
     card.classList.remove('is-centered');
     card.style.transform = 'none';
 
-    const cardRect = card.getBoundingClientRect();
-    const cardHeight = cardRect.height || 260;
+    const bodyEl = card.querySelector('.onboarding-body');
+    const headEl = card.querySelector('.onboarding-card-head');
+    const actionsEl = card.querySelector('.onboarding-actions');
+    const cs = window.getComputedStyle ? window.getComputedStyle(card) : null;
+    const padV = cs
+      ? (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+      : 32;
+    const borderV = cs
+      ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0)
+      : 2;
+    const measuredNatural = (headEl && bodyEl && actionsEl)
+      ? Math.ceil(headEl.offsetHeight + bodyEl.scrollHeight + actionsEl.offsetHeight + padV + borderV + 20)
+      : (card.getBoundingClientRect().height || 260);
+    const cardHeight = Math.min(measuredNatural, maxViewportCardHeight);
 
     const spaceBelow = vh - VIEWPORT_MARGIN - (spotBottom + CARD_GAP);
     const spaceAbove = spotTop - CARD_GAP - VIEWPORT_MARGIN;
+    const minComfortable = Math.min(cardHeight, 300);
 
     let top;
+    let allowedHeight;
+
     if (spaceBelow >= cardHeight) {
       top = spotBottom + CARD_GAP;
+      allowedHeight = Math.min(maxViewportCardHeight, spaceBelow);
     } else if (spaceAbove >= cardHeight) {
       top = spotTop - CARD_GAP - cardHeight;
-    } else if (spaceBelow >= spaceAbove) {
-      top = Math.max(VIEWPORT_MARGIN, vh - VIEWPORT_MARGIN - cardHeight);
-      if (spotBottom + CARD_GAP < vh - VIEWPORT_MARGIN - 120) {
-        top = spotBottom + CARD_GAP;
-        card.style.maxHeight = `${Math.max(160, vh - VIEWPORT_MARGIN - top)}px`;
-      }
+      allowedHeight = Math.min(maxViewportCardHeight, spaceAbove);
+    } else if (spaceBelow >= minComfortable && spaceBelow >= spaceAbove) {
+      top = spotBottom + CARD_GAP;
+      allowedHeight = Math.min(maxViewportCardHeight, spaceBelow);
+    } else if (spaceAbove >= minComfortable) {
+      allowedHeight = Math.min(maxViewportCardHeight, spaceAbove);
+      top = spotTop - CARD_GAP - allowedHeight;
     } else {
-      top = VIEWPORT_MARGIN;
-      if (spaceAbove > 160) {
-        card.style.maxHeight = `${Math.max(160, spaceAbove)}px`;
-      }
+      // Alvo muito alto para caber o card com folga acima ou abaixo:
+      // ancora o card com segurança na base da viewport para nunca cortar texto ou botões.
+      allowedHeight = maxViewportCardHeight;
+      top = Math.max(VIEWPORT_MARGIN, vh - VIEWPORT_MARGIN - cardHeight);
+    }
+
+    top = Math.round(Math.max(VIEWPORT_MARGIN, Math.min(top, vh - VIEWPORT_MARGIN - 80)));
+    const safeMaxHeight = Math.max(80, Math.floor(Math.min(allowedHeight, vh - VIEWPORT_MARGIN - top)));
+
+    card.style.maxHeight = `${safeMaxHeight}px`;
+    card.style.top = `${top}px`;
+
+    // Ajuste final de segurança: garante que a base do card nunca ultrapasse vh - VIEWPORT_MARGIN
+    const finalRect = card.getBoundingClientRect();
+    if (finalRect.bottom > vh - VIEWPORT_MARGIN) {
+      const clampedTop = Math.max(VIEWPORT_MARGIN, Math.floor(vh - VIEWPORT_MARGIN - finalRect.height));
+      card.style.top = `${clampedTop}px`;
     }
 
     const centeredLeft = Math.round((vw - maxCardWidth) / 2);
     const left = Math.max(VIEWPORT_MARGIN, Math.min(centeredLeft, vw - VIEWPORT_MARGIN - maxCardWidth));
-
-    card.style.top = `${Math.round(Math.max(VIEWPORT_MARGIN, Math.min(top, vh - VIEWPORT_MARGIN - 120)))}px`;
     card.style.left = `${left}px`;
   }
 }
