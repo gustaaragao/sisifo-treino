@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { TABS } from '@/core/constants';
+import { LEGACY_MIGRATION_PENDING_DEFAULT_KEY, TABS } from '@/core/constants';
 import {
   buildLibraryFromWorkouts,
   createDefaultPlan,
@@ -132,11 +132,16 @@ class AppStore {
   }
 
   async init(): Promise<void> {
+    let migrationError = false;
     await runLegacyWebViewMigrationIfNeeded(normalizeState).then((res) => {
       if (res.migrated) {
         this.migratedFromLegacy = true;
+      } else if (res.source === 'error') {
+        migrationError = true;
       }
-    }).catch(() => {});
+    }).catch(() => {
+      migrationError = true;
+    });
 
     const loaded = await storage.load();
     if (loaded) {
@@ -153,6 +158,9 @@ class AppStore {
       }
     } else {
       this.state = createDefaultState();
+      if (migrationError) {
+        await storage.setRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY, '1');
+      }
       await storage.save(this.state);
     }
     this.initialized = true;
@@ -192,6 +200,7 @@ class AppStore {
   }
 
   persist({ render = true, reason = 'state' }: { render?: boolean; reason?: string } = {}): void {
+    void storage.removeRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY);
     void storage.save(this.state);
     if (render) this.notify(reason);
     else this.notify('meta');

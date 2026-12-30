@@ -19,7 +19,7 @@ O projeto usa **Expo CNG (Prebuild)**: as pastas `android/` e `ios/` não são v
 ### Build de teste manual em branch
 ```bash
 gh workflow run build-apk.yml --ref feat/react-native-v2 \
-  -f version_name=2.0.0 -f version_code=20000 -f git_ref=feat/react-native-v2 -f publish_release=false
+  -f version_name=2.0.0 -f version_code=20000 -f publish_release=false
 ```
 
 ## 3. Build iOS (macOS / Xcode / EAS)

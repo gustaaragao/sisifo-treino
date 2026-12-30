@@ -2,6 +2,7 @@ import { NativeModules, Platform } from 'react-native';
 
 import {
   LEGACY_MIGRATION_FLAG_KEY,
+  LEGACY_MIGRATION_PENDING_DEFAULT_KEY,
   REST_TIMER_STORAGE_KEY
 } from '@/core/constants';
 import { storage } from '@/core/storage';
@@ -42,14 +43,23 @@ export async function runLegacyWebViewMigrationIfNeeded(
     return { migrated: false, source: 'skipped', snapshotsImported: 0 };
   }
 
+  const pendingAfterError = (await storage.getRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY)) === '1';
   const existingV2 = await storage.load();
-  if (existingV2 && Array.isArray(existingV2.plans) && existingV2.plans.length > 0) {
+  const hasExistingPlans = Boolean(existingV2 && Array.isArray(existingV2.plans) && existingV2.plans.length > 0);
+  const hasRealUserData = Boolean(
+    existingV2 &&
+      ((Array.isArray(existingV2.sessions) && existingV2.sessions.length > 0) ||
+        (Array.isArray(existingV2.bodyMetrics) && existingV2.bodyMetrics.length > 0))
+  );
+  if ((hasExistingPlans && !pendingAfterError) || hasRealUserData) {
+    await storage.removeRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY);
     await storage.setRawItem(LEGACY_MIGRATION_FLAG_KEY, '1');
     return { migrated: false, source: 'skipped', snapshotsImported: 0 };
   }
 
   const isAndroid = options.forcePlatformAndroid ?? Platform.OS === 'android';
   if (!isAndroid) {
+    await storage.removeRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY);
     await storage.setRawItem(LEGACY_MIGRATION_FLAG_KEY, '1');
     return { migrated: false, source: 'skipped', snapshotsImported: 0 };
   }
@@ -61,22 +71,24 @@ export async function runLegacyWebViewMigrationIfNeeded(
 
   try {
     const rawJson = await bridge.extractLegacyData();
+    // `null` ou string vazia indica timeout ou exceção nativa na ponte WebView;
+    // WebView legada vazia retorna JSON explícito (ex.: {"source":"none","state":null}).
     if (!rawJson || !rawJson.trim()) {
-      await storage.setRawItem(LEGACY_MIGRATION_FLAG_KEY, '1');
-      return { migrated: false, source: 'none', snapshotsImported: 0 };
+      return { migrated: false, source: 'error', snapshotsImported: 0 };
     }
 
     const payload = JSON.parse(rawJson) as LegacyMigrationPayload;
     const snapshots = Array.isArray(payload.snapshots) ? payload.snapshots : [];
 
     if (!payload.state || typeof payload.state !== 'object') {
+      await storage.removeRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY);
       await storage.setRawItem(LEGACY_MIGRATION_FLAG_KEY, '1');
       return { migrated: false, source: 'none', snapshotsImported: 0 };
     }
 
     const normalized = normalizeFn(payload.state);
     await storage.save(normalized);
-    await storage.saveSnapshot(normalized, {
+    await storage.saveSnapshot(payload.state as AppState, {
       reason: 'v1_to_v2_migration',
       label: 'Backup automático antes da v2.0'
     });
@@ -89,6 +101,7 @@ export async function runLegacyWebViewMigrationIfNeeded(
       await storage.setRawItem(REST_TIMER_STORAGE_KEY, JSON.stringify(payload.restTimer));
     }
 
+    await storage.removeRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY);
     await storage.setRawItem(LEGACY_MIGRATION_FLAG_KEY, '1');
     return {
       migrated: true,

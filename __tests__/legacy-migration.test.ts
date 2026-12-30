@@ -1,4 +1,8 @@
-import { LEGACY_MIGRATION_FLAG_KEY, REST_TIMER_STORAGE_KEY } from '@/core/constants';
+import {
+  LEGACY_MIGRATION_FLAG_KEY,
+  LEGACY_MIGRATION_PENDING_DEFAULT_KEY,
+  REST_TIMER_STORAGE_KEY
+} from '@/core/constants';
 import { createDefaultState } from '@/core/default-data';
 import { runLegacyWebViewMigrationIfNeeded } from '@/core/legacy-migration';
 import { setStorageAdapter, storage } from '@/core/storage';
@@ -68,7 +72,9 @@ test('migra silenciosamente estado IndexedDB v1.x, snapshots e restTimer para As
   expect(saved?.settings?.onboardingCompleted).toBe(true);
 
   const snaps = await storage.listSnapshots();
-  expect(snaps.some((s) => s.reason === 'v1_to_v2_migration')).toBe(true);
+  const migSnap = snaps.find((s) => s.reason === 'v1_to_v2_migration');
+  expect(migSnap).toBeDefined();
+  expect((migSnap?.state.settings as { onboardingCompleted?: boolean } | undefined)?.onboardingCompleted).toBeUndefined();
   expect(snaps.some((s) => s.id === 'snap_old_1')).toBe(true);
 
   const savedTimer = JSON.parse((await storage.getRawItem(REST_TIMER_STORAGE_KEY)) || '{}');
@@ -105,4 +111,90 @@ test('erro da ponte nativa é tratado sem crash e permite nova tentativa futura'
   expect(res.migrated).toBe(false);
   expect(res.source).toBe('error');
   expect(await storage.getRawItem(LEGACY_MIGRATION_FLAG_KEY)).toBeNull();
+});
+
+test('retorno null da ponte nativa (timeout/exceção) não grava flag definitiva', async () => {
+  const bridge = { extractLegacyData: jest.fn().mockResolvedValue(null) };
+  const res = await runLegacyWebViewMigrationIfNeeded(normalizeState, { bridge, forcePlatformAndroid: true });
+  expect(res.migrated).toBe(false);
+  expect(res.source).toBe('error');
+  expect(await storage.getRawItem(LEGACY_MIGRATION_FLAG_KEY)).toBeNull();
+});
+
+test('tenta migrar novamente após erro mesmo com estado padrão salvo quando flag pendente está ativa', async () => {
+  await storage.save(createDefaultState());
+  await storage.setRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY, '1');
+
+  const legacyState = createDefaultState();
+  legacyState.sessions.push({
+    id: 'sess_retry_1',
+    workoutId: 'w_push',
+    workoutName: 'Push Recuperado',
+    startedAt: '2026-12-02T10:00:00.000Z',
+    finishedAt: '2026-12-02T10:45:00.000Z',
+    durationSeconds: 2700,
+    unit: 'kg',
+    notes: '',
+    exercises: [],
+    totalVolume: 1800,
+    completedSets: 8,
+    totalSets: 8,
+    prCount: 1
+  });
+
+  const bridge = {
+    extractLegacyData: jest.fn().mockResolvedValue(JSON.stringify({
+      source: 'indexeddb',
+      state: legacyState,
+      snapshots: []
+    }))
+  };
+
+  const res = await runLegacyWebViewMigrationIfNeeded(normalizeState, { bridge, forcePlatformAndroid: true });
+  expect(res.migrated).toBe(true);
+  expect(bridge.extractLegacyData).toHaveBeenCalledTimes(1);
+  expect(await storage.getRawItem(LEGACY_MIGRATION_FLAG_KEY)).toBe('1');
+  expect(await storage.getRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY)).toBeNull();
+  expect((await storage.load())?.sessions?.[0]?.workoutName).toBe('Push Recuperado');
+});
+
+test('não sobrescreve dados reais mesmo se flag pendente ainda estiver ativa', async () => {
+  const realV2 = createDefaultState();
+  realV2.sessions.push({
+    id: 'sess_v2_real',
+    workoutId: 'w_legs',
+    workoutName: 'Treino Novo V2',
+    startedAt: '2026-12-10T10:00:00.000Z',
+    finishedAt: '2026-12-10T10:50:00.000Z',
+    durationSeconds: 3000,
+    unit: 'kg',
+    notes: '',
+    exercises: [],
+    totalVolume: 3200,
+    completedSets: 12,
+    totalSets: 12,
+    prCount: 0
+  });
+  await storage.save(realV2);
+  await storage.setRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY, '1');
+
+  const bridge = { extractLegacyData: jest.fn() };
+  const res = await runLegacyWebViewMigrationIfNeeded(normalizeState, { bridge, forcePlatformAndroid: true });
+  expect(res.migrated).toBe(false);
+  expect(res.source).toBe('skipped');
+  expect(bridge.extractLegacyData).not.toHaveBeenCalled();
+  expect(await storage.getRawItem(LEGACY_MIGRATION_FLAG_KEY)).toBe('1');
+  expect(await storage.getRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY)).toBeNull();
+});
+
+test('JSON explícito sem estado (instalação limpa) grava flag definitiva e limpa pendência', async () => {
+  await storage.setRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY, '1');
+  const bridge = {
+    extractLegacyData: jest.fn().mockResolvedValue(JSON.stringify({ source: 'none', state: null, snapshots: [] }))
+  };
+  const res = await runLegacyWebViewMigrationIfNeeded(normalizeState, { bridge, forcePlatformAndroid: true });
+  expect(res.migrated).toBe(false);
+  expect(res.source).toBe('none');
+  expect(await storage.getRawItem(LEGACY_MIGRATION_FLAG_KEY)).toBe('1');
+  expect(await storage.getRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY)).toBeNull();
 });

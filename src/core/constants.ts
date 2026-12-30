@@ -5,6 +5,7 @@ export const STORAGE_STATE_KEY = '@sisifo/state_v1';
 export const STORAGE_SNAPSHOTS_KEY = '@sisifo/snapshots_v1';
 export const REST_TIMER_STORAGE_KEY = '@sisifo/rest_timer_v1';
 export const LEGACY_MIGRATION_FLAG_KEY = '@sisifo/v2_legacy_migrated';
+export const LEGACY_MIGRATION_PENDING_DEFAULT_KEY = '@sisifo/v2_pending_after_mig_error';
 
 export const LEGACY_IDB_NAME = 'SisifoTreinoDB';
 export const LEGACY_STATE_KEY = 'sisifo_treino_state_v1';

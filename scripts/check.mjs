@@ -103,13 +103,6 @@ for (const file of urlTargets) {
   if (!fs.existsSync(file) || seenUrlTargets.has(file)) continue;
   seenUrlTargets.add(file);
   const rel = path.relative(ROOT, file).split(path.sep).join('/');
-  if (
-    rel === 'plugins/android-native/ApkUpdater.java' ||
-    rel === 'plugins/android-native/legacy-migrator.html' ||
-    rel.startsWith('docs/')
-  ) {
-    continue;
-  }
   const content = fs.readFileSync(file, 'utf8');
   const urls = (content.match(EXTERNAL_URL_RE) || []).filter(
     (u) => !u.includes('www.w3.org/2000/svg')

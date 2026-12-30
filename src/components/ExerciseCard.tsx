@@ -1032,7 +1032,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
     color: colors.text,
-    fontSize: 14,
-    lineHeight: 20
+    fontSize: 16,
+    lineHeight: 22
   }
 });

@@ -27,7 +27,7 @@ class LegacyWebViewMigratorModule(
         private const val ASSETS_HOST = "appassets.androidplatform.net"
         private const val MIGRATOR_URL = "https://$ASSETS_HOST/assets/legacy-migrator.html"
         private const val BRIDGE_NAME = "SisifoMigratorBridge"
-        private const val TIMEOUT_MS = 6000L
+        private const val TIMEOUT_MS = 12000L
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())

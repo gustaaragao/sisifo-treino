@@ -46,14 +46,16 @@ export function HomeScreen(): React.JSX.Element {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [pendingReplace, setPendingReplace] = useState<PendingReplaceState | null>(null);
 
+  const activeSessionId = activeSession?.id;
+
   useEffect(() => {
-    if (!activeSession) return undefined;
+    if (!activeSessionId) return undefined;
     setNowMs(Date.now());
     const id = setInterval(() => {
       setNowMs(Date.now());
     }, 1000);
     return () => clearInterval(id);
-  }, [activeSession]);
+  }, [activeSessionId]);
 
   const today = useMemo(() => new Date(), []);
   const todayDay = today.getDay();
