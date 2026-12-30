@@ -2,6 +2,13 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v1.4.0 (2026-12-30)
+
+> Alterações desde `v1.3.0`.
+
+### ✨ Novidades
+- **android:** migrar APK para WebView 100% offline e remover deploy Vercel/TWA (`8cbce65`)
+
 ## v1.3.0 (2026-12-30)
 
 > Alterações desde `v1.2.0`.
