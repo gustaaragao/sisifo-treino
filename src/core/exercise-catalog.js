@@ -1,7 +1,7 @@
 /**
  * Catálogo curado de exercícios em PT-BR (inspirado na taxonomia do Hevy).
  * Mantido como módulo estático read-only para não inflar localStorage/IndexedDB/backups.
- * Todos os 32 exercícios das fichas padrão (default-data.js) possuem match exato por nome/id.
+ * Todos os exercícios das fichas padrão (default-data.js) possuem match exato por nome/id.
  */
 
 export const MUSCLE_GROUPS = Object.freeze({
@@ -230,7 +230,7 @@ export const EXERCISE_CATALOG = Object.freeze([
     cues: ['Tronco inclinado ~20–30°', 'Ombros longe das orelhas', 'Controle no ponto mais baixo']
   },
 
-  // ==================== COSTAS (13) ====================
+  // ==================== COSTAS (14) ====================
   {
     id: 'cat_puxada_frontal',
     name: 'Puxada frontal',
@@ -422,6 +422,25 @@ export const EXERCISE_CATALOG = Object.freeze([
     cues: ['Mantenha a inclinação fixa', 'Peito aberto', 'Controle na descida']
   },
   {
+    id: 'cat_remada_pronada_alta',
+    name: 'Remada pronada alta',
+    aliases: ['high row', 'remada alta pronada', 'upper back row', 'remada aberta maquina'],
+    primaryMuscle: 'upper_back',
+    secondaryMuscles: ['traps', 'shoulders', 'biceps'],
+    equipment: 'machine',
+    type: 'strength',
+    durationUnit: 's',
+    defaultRest: 150,
+    movementId: 'row_horizontal',
+    instructions: [
+      'Ajuste a máquina, cavalinho ou polia para puxar com pegada pronada (palmas para baixo) e cotovelos ligeiramente abertos (~45°–60°).',
+      'Mantenha o peito estável no apoio (ou tronco firme) e as escápulas livres para alongar à frente.',
+      'Puxe conduzindo os cotovelos para trás e para fora, contraindo trapézio médio, romboides e parte superior das costas.',
+      'Retorne de forma controlada até estender bem os braços e alongar as escápulas.'
+    ],
+    cues: ['Cotovelos abertos na linha superior das costas', 'Retração escapular controlada', 'Evite encolher os ombros para as orelhas']
+  },
+  {
     id: 'cat_encolhimento_halteres',
     name: 'Encolhimento de ombros com halteres',
     aliases: ['dumbbell shrug', 'shrug', 'trapezio halter'],
@@ -596,8 +615,8 @@ export const EXERCISE_CATALOG = Object.freeze([
   },
   {
     id: 'cat_crucifixo_inverso',
-    name: 'Crucifixo inverso (Máquina ou halteres)',
-    aliases: ['reverse fly', 'peck deck inverso', 'voador inverso', 'rear delt fly'],
+    name: 'Crucifixo inverso (Máquina ou polia)',
+    aliases: ['reverse fly', 'peck deck inverso', 'voador inverso', 'rear delt fly', 'crucifixo inverso', 'crucifixo inverso halteres', 'crucifixo inverso polia'],
     primaryMuscle: 'shoulders',
     secondaryMuscles: ['upper_back'],
     equipment: 'machine',
@@ -606,15 +625,15 @@ export const EXERCISE_CATALOG = Object.freeze([
     defaultRest: 60,
     movementId: 'fly',
     instructions: [
-      'Sente-se de frente para o encosto da máquina (ou incline o tronco se usar halteres).',
-      'Segure as manoplas com braços estendidos à frente e leve flexão nos cotovelos.',
+      'Sente-se de frente para o encosto da máquina (ou posicione a polia na altura dos ombros).',
+      'Segure as manoplas ou cabos com braços estendidos à frente e leve flexão nos cotovelos.',
       'Abra os braços para trás levando as mãos em direção à linha dos ombros.',
       'Retorne devagar sem deixar os pesos baterem.'
     ],
     cues: ['Evite encolher o trapézio', 'Empurre as mãos para os lados e para trás', 'Amplitude controlada']
   },
 
-  // ==================== BRAÇOS (13) ====================
+  // ==================== BRAÇOS (14) ====================
   {
     id: 'cat_rosca_direta',
     name: 'Rosca direta',
@@ -670,6 +689,25 @@ export const EXERCISE_CATALOG = Object.freeze([
       'Retorne lentamente até a extensão completa.'
     ],
     cues: ['Pegada neutra do início ao fim', 'Trabalha braquial e braquiorradial', 'Sem impulso']
+  },
+  {
+    id: 'cat_rosca_martelo_polia',
+    name: 'Rosca martelo na polia (Corda)',
+    aliases: ['rope hammer curl', 'martelo corda', 'rosca martelo cabo', 'martelo polia'],
+    primaryMuscle: 'biceps',
+    secondaryMuscles: ['forearms'],
+    equipment: 'cable',
+    type: 'strength',
+    durationUnit: 's',
+    defaultRest: 90,
+    movementId: 'curl',
+    instructions: [
+      'Prenda a corda na polia baixa e segure as extremidades com pegada neutra (polegares apontando para cima).',
+      'Mantenha o tronco estável e os cotovelos fixos junto às costelas.',
+      'Flexione os cotovelos subindo a corda em direção aos ombros sob tensão contínua do cabo.',
+      'Desça controladamente até quase estender totalmente os braços sem perder a tensão.'
+    ],
+    cues: ['Tensão constante do cabo', 'Recruta braquial e braquiorradial', 'Cotovelos fixos ao lado do corpo']
   },
   {
     id: 'cat_rosca_scott',
