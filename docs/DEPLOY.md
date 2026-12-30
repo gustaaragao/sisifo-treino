@@ -16,11 +16,35 @@
 
 ---
 
-## 2. Como gerar o APK Android (`sisifo-treino.apk`) via GitHub Actions
+## 2. Automação completa: Releases, Changelog, GitHub Packages e APK Android
 
-O projeto usa **TWA (Trusted Web Activity)** via **Bubblewrap CLI** no workflow `.github/workflows/build-apk.yml` — zero dependências adicionais no `package.json`, APK ultraleve (~2 MB) e com atualização automática da interface/lógica direto pela Vercel sem precisar reinstalar o APK.
+O repositório possui um pipeline unificado em `.github/workflows/release.yml` (que reutiliza `.github/workflows/build-apk.yml`) movido por **Conventional Commits**, sem nenhuma dependência npm adicional.
 
-### Passo 1 — Gerar a Keystore fixa (apenas 1 vez no seu computador)
+### Como funciona a cada `git push` na `main`
+1. O script `scripts/release-notes.mjs` analisa os commits desde a última tag `v*`:
+   - `feat!:` ou `BREAKING CHANGE:` → incrementa **major** (`v2.0.0`)
+   - `feat:` → incrementa **minor** (`v1.1.0`)
+   - `fix:`, `perf:`, `refactor:`, `style:` → incrementa **patch** (`v1.0.1`)
+   - Apenas `docs:` / `chore:` / `ci:` / `test:` → não gera release desnecessária (ou inclua `[skip release]` no commit para pular explicitamente).
+2. Quando há mudanças liberáveis (ou quando você dispara manualmente em **Actions → Release Automática → Run workflow**):
+   - Roda `npm run lint:check`, `npm test`, `npm run build` e `npm run test:e2e`.
+   - Atualiza `package.json`, `twa-manifest.json` (`appVersionName` + `appVersionCode` crescente `major*10000 + minor*100 + patch`) e `CHANGELOG.md`, criando o commit `chore(release): vX.Y.Z [skip ci]` e a tag `vX.Y.Z`.
+   - Compila e assina o **APK Android (TWA)** automaticamente.
+   - Publica o pacote versionado **`@gustaaragao/sisifo-treino`** na aba **GitHub Packages** (usando apenas `GITHUB_TOKEN`, zero secrets extras).
+   - Cria a **GitHub Release `vX.Y.Z`** com changelog categorizado e todos os arquivos prontos para download:
+     - `sisifo-treino-vX.Y.Z.apk` e `sisifo-treino.apk` *(link fixo para a última versão: `https://github.com/gustaaragao/sisifo-treino/releases/latest/download/sisifo-treino.apk`)*
+     - `sisifo-treino-offline-vX.Y.Z.html` e `sisifo-treino-offline.html`
+     - `sisifo-treino-pwa-vX.Y.Z.zip` e `sisifo-treino-pwa-vX.Y.Z.tar.gz`
+     - `SHA256SUMS.txt`
+
+### Pré-visualizar a próxima release localmente
+```bash
+npm run release:preview
+```
+
+### Passo único para o APK abrir em tela cheia (sem barra do Chrome)
+
+#### Passo 1 — Gerar a Keystore fixa (apenas 1 vez no seu computador)
 ```bash
 keytool -genkeypair -v -keystore android.keystore -alias sisifo-release \
   -keyalg RSA -keysize 2048 -validity 10000
@@ -33,10 +57,10 @@ base64 -w 0 android.keystore
 ```
 > Guarde `android.keystore` em local seguro (o `.gitignore` já impede enviá-lo ao Git).
 
-### Passo 2 — Publicar o SHA-256 em `.well-known/assetlinks.json`
+#### Passo 2 — Publicar o SHA-256 em `.well-known/assetlinks.json`
 Substitua `SUBSTITUIR_PELO_SHA256_DA_KEYSTORE_RELEASE` em `.well-known/assetlinks.json` pelo SHA-256 obtido acima e faça push para a `main`. Isso permite que o APK abra em **tela cheia sem barra de endereço do Chrome**.
 
-### Passo 3 — Configurar os Secrets no GitHub
+#### Passo 3 — Configurar os Secrets no GitHub
 Em **Settings → Secrets and variables → Actions** do repositório, cadastre:
 - `ANDROID_KEYSTORE_BASE64`: saída do `base64 -w 0 android.keystore`
 - `ANDROID_KEYSTORE_PASSWORD`: senha da keystore
@@ -45,10 +69,7 @@ Em **Settings → Secrets and variables → Actions** do repositório, cadastre:
 
 *(Se os secrets ainda não forem cadastrados, o workflow gera uma keystore temporária para teste — o APK funciona, mas exibirá a barra de URL do Chrome até configurar a keystore fixa + `assetlinks.json`.)*
 
-### Passo 4 — Baixar o APK no celular
-1. No GitHub, abra a aba **Actions → Build Android APK (TWA) → Run workflow** (ou crie uma tag `git tag v1.0.0 && git push --tags`).
-2. Ao finalizar, o arquivo **`sisifo-treino.apk`** estará disponível em **Releases** para download direto no celular (1 toque) e também nos artefatos do workflow.
-3. Depois de instalado no Android, novas alterações web publicadas na Vercel serão aplicadas diretamente pelo botão **↻ Buscar e instalar atualizações** dentro do app!
+> **Importante (Permissões no GitHub):** garanta em **Settings → Actions → General → Workflow permissions** que a opção **Read and write permissions** esteja habilitada (ou que o token tenha `contents: write` e `packages: write`, já declarados em `.github/workflows/release.yml`).
 
 ---
 

@@ -10,6 +10,10 @@ const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 
 function resolveBuildVersion() {
+  if (process.env.RELEASE_VERSION) {
+    return String(process.env.RELEASE_VERSION).replace(/^v/i, '').trim();
+  }
+
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const base = pkg.version || '1.0.0';
 

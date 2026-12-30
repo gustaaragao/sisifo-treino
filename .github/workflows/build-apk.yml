@@ -1,24 +1,48 @@
 name: Build Android APK (TWA)
 
 on:
+  workflow_call:
+    inputs:
+      version_name:
+        description: "Nome da versão do APK (ex.: 1.1.0)"
+        required: true
+        type: string
+      version_code:
+        description: "Código inteiro crescente (ex.: 10100)"
+        required: true
+        type: string
+      git_ref:
+        description: "Branch ou tag para checkout"
+        required: false
+        type: string
+        default: ""
+      artifact_name:
+        description: "Nome do artefato enviado"
+        required: false
+        type: string
+        default: "sisifo-treino-android-apk"
+    outputs:
+      apk_sha256:
+        description: "SHA-256 do certificado de assinatura do APK"
+        value: ${{ jobs.build-apk.outputs.apk_sha256 }}
+      signed_with_release:
+        description: "Indica se foi assinado com a keystore fixa de release"
+        value: ${{ jobs.build-apk.outputs.signed_with_release }}
   workflow_dispatch:
     inputs:
       version_name:
-        description: "Nome da versão do APK (ex.: 1.0.0)"
+        description: "Nome da versão do APK (ex.: 1.1.0 — vazio usa package.json)"
         required: false
-        default: "1.0.0"
+        default: ""
       version_code:
-        description: "Código inteiro incremental (ex.: 1, 2, 3)"
+        description: "Código inteiro incremental (vazio calcula pelo SemVer)"
         required: false
-        default: "1"
+        default: ""
       publish_release:
-        description: "Publicar também como GitHub Release (download direto .apk)"
+        description: "Publicar também como GitHub Release avulsa"
         type: boolean
         required: false
-        default: true
-  push:
-    tags:
-      - "v*"
+        default: false
 
 permissions:
   contents: write
@@ -26,10 +50,15 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    outputs:
+      apk_sha256: ${{ steps.compile.outputs.apk_sha256 }}
+      signed_with_release: ${{ steps.prep.outputs.signed_with_release }}
 
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.git_ref || github.ref }}
 
       - name: Configurar Node.js 22
         uses: actions/setup-node@v4
@@ -52,8 +81,8 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          INPUT_VER_NAME: ${{ github.event.inputs.version_name }}
-          INPUT_VER_CODE: ${{ github.event.inputs.version_code }}
+          INPUT_VER_NAME: ${{ inputs.version_name }}
+          INPUT_VER_CODE: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
           BUILD_DIR="${RUNNER_TEMP}/twa-build"
@@ -82,13 +111,13 @@ jobs:
 
           VER_NAME="${INPUT_VER_NAME:-}"
           if [ -z "${VER_NAME}" ]; then
-            if [[ "${GITHUB_REF_NAME}" == v* ]]; then
-              VER_NAME="${GITHUB_REF_NAME#v}"
-            else
-              VER_NAME="$(node -p "require('./package.json').version")"
-            fi
+            VER_NAME="$(node -p "require('./package.json').version")"
           fi
-          VER_CODE="${INPUT_VER_CODE:-${GITHUB_RUN_NUMBER}}"
+
+          VER_CODE="${INPUT_VER_CODE:-}"
+          if [ -z "${VER_CODE}" ]; then
+            VER_CODE="$(node --input-type=module -e "import { computeAndroidVersionCode } from './scripts/release-notes.mjs'; console.log(computeAndroidVersionCode('${VER_NAME}'));")"
+          fi
 
           node -e "
             const fs = require('fs');
@@ -125,11 +154,19 @@ jobs:
             (async () => {
               const manifest = await TwaManifest.fromFile('./twa-manifest.json');
               const gen = new TwaGenerator();
-              await gen.createTwaProject(process.cwd(), manifest, { log: console.log, info: console.log, warn: console.warn, error: console.error, debug: () => {}, newLog() { return this; } });
+              await gen.createTwaProject(process.cwd(), manifest, {
+                log: console.log,
+                info: console.log,
+                warn: console.warn,
+                error: console.error,
+                debug: () => {},
+                newLog() { return this; }
+              });
             })().catch((err) => { console.error(err); process.exit(1); });
           "
 
       - name: Compilar e assinar APK Android
+        id: compile
         env:
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ env.KS_PASS }}
           BUBBLEWRAP_KEY_PASSWORD: ${{ env.K_PASS }}
@@ -141,6 +178,8 @@ jobs:
           mv app-release-signed.apk sisifo-treino.apk
 
           SHA256="$(keytool -printcert -jarfile sisifo-treino.apk | awk '/SHA256:/ {print $2; exit}')"
+          echo "apk_sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+
           {
             echo "## APK Android Gerado (Sísifo Treino)"
             echo "- **Arquivo:** \`sisifo-treino.apk\`"
@@ -154,25 +193,22 @@ jobs:
       - name: Publicar APK como artefato do workflow
         uses: actions/upload-artifact@v4
         with:
-          name: sisifo-treino-android-apk
+          name: ${{ inputs.artifact_name || 'sisifo-treino-android-apk' }}
           path: ${{ steps.prep.outputs.build_dir }}/sisifo-treino.apk
           retention-days: 30
 
-      - name: Publicar GitHub Release com download direto do APK
-        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish_release == 'true'
+      - name: Publicar GitHub Release avulsa (quando acionado manualmente)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          if [[ "${TAG}" != v* ]]; then
-            TAG="apk-v${{ steps.prep.outputs.version_name }}-b${{ steps.prep.outputs.version_code }}"
-          fi
+          TAG="apk-v${{ steps.prep.outputs.version_name }}-b${{ steps.prep.outputs.version_code }}"
           APK_PATH="${{ steps.prep.outputs.build_dir }}/sisifo-treino.apk"
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_PATH}" --clobber
           else
             gh release create "${TAG}" "${APK_PATH}" \
               --title "Sísifo Treino Android APK (${TAG})" \
-              --notes "APK Android (TWA) apontando para https://sisifo-treino.vercel.app. Atualizações futuras do app web são baixadas automaticamente pelo botão de atualização sem precisar reinstalar este APK."
+              --notes "APK Android (TWA) apontando para https://sisifo-treino.vercel.app. SHA-256: \`${{ steps.compile.outputs.apk_sha256 }}\`."
           fi

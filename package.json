@@ -16,6 +16,7 @@
     "test:e2e": "node tests/e2e.mjs",
     "build": "node scripts/build.mjs",
     "build:offline": "node scripts/build-offline.mjs",
+    "release:preview": "node scripts/release-notes.mjs --preview",
     "ci": "npm run lint:check && npm test && npm run build"
   }
 }
