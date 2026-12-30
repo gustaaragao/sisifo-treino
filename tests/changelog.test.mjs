@@ -194,7 +194,7 @@ test('filterChangelogEntries filtra por categoria e busca sem acento (versão, r
 test('countChangelogItems e formatChangelogDate lidam com casos válidos e vazios', () => {
   assert.equal(countChangelogItems(null), 0);
   assert.equal(countChangelogItems({ sections: [] }), 0);
-  assert.equal(countChangelogItems(CHANGELOG_ENTRIES[0]), 2);
+  assert.equal(countChangelogItems(CHANGELOG_ENTRIES.find((e) => e.version === 'v1.6.1')), 2);
   assert.equal(formatChangelogDate('2026-12-30'), '30/12/2026');
   assert.equal(formatChangelogDate(''), '—');
 });

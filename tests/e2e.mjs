@@ -260,12 +260,6 @@ async function testDistPWA() {
         const hasChangelogBtn = Boolean(document.querySelector("[data-set-action=open-changelog]"));
         const hasSettingsTourBtn = Boolean(document.querySelector("[data-set-action=start-tour]"));
 
-        // Reabertura do tour guiado a partir de Ajustes
-        document.querySelector("[data-set-action=start-tour]").click();
-        const reopenedTourActive = Boolean(await waitFor("app-onboarding-tour .onboarding-tour-root"));
-        document.querySelector("app-onboarding-tour [data-tour-action=skip]").click();
-        const skippedReopenedTour = !document.querySelector("app-onboarding-tour .onboarding-tour-root");
-
         // Abre tela de Changelog a partir de Ajustes, valida releases, filtro, busca sem perder foco e retorno
         document.querySelector("[data-set-action=open-changelog]")?.click();
         await waitFor("#changelog-list");
@@ -306,6 +300,12 @@ async function testDistPWA() {
         document.querySelector("[data-cl-action=back]").click();
         await waitFor("#settings-pwa-card");
         const returnedToSettings = document.querySelector(".page-title")?.textContent?.trim() === "Configurações";
+
+        // Reabertura do tour guiado a partir de Ajustes
+        document.querySelector("[data-set-action=start-tour]").click();
+        const reopenedTourActive = Boolean(await waitFor("app-onboarding-tour .onboarding-tour-root"));
+        document.querySelector("app-onboarding-tour [data-tour-action=skip]").click();
+        const skippedReopenedTour = !document.querySelector("app-onboarding-tour .onboarding-tour-root");
 
         return {
           definedAll, hasOnboardingBannerInitial, tourTabsVisited, switchedToLb, switchedStepTo5,

@@ -109,22 +109,24 @@ function renderAppInfoSummary(pwa) {
       </button>
     ` : ''}
     ${pwa.statusMessage ? `<div class="pwa-status-text text-xs text-muted mb-2" role="status" aria-live="polite">${esc(pwa.statusMessage)}</div>` : ''}
+    <div class="backup-actions-grid mb-2">
+      <button type="button" class="btn btn-secondary btn-sm" data-set-action="open-changelog">
+        Histórico de versões
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" data-set-action="start-tour">
+        Tour guiado
+      </button>
+    </div>
     <div class="btn-row">
       ${!pwa.isNativeApk && !pwa.isStandaloneFile ? `
         <a class="btn btn-secondary btn-sm" style="text-decoration:none;" href="./sisifo-treino-offline.html" download="sisifo-treino-offline.html">
           Cópia offline (.html)
         </a>
       ` : ''}
-      <button type="button" class="btn btn-secondary btn-sm" data-set-action="open-changelog">
-        Histórico de versões
-      </button>
       <button type="button" class="btn btn-secondary btn-sm" data-set-action="apk-info">
         Sobre o APK Android
       </button>
     </div>
-    <button type="button" class="btn btn-ghost btn-sm btn-block mt-2" data-set-action="start-tour">
-      Tour guiado (Primeiros passos)
-    </button>
   `;
 }
 
