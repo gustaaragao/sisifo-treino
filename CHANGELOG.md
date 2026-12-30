@@ -2,6 +2,13 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v1.6.0 (2026-12-30)
+
+> Alterações desde `v1.5.1`.
+
+### ✨ Novidades
+- **android:** adicionar atualizador online de APK via GitHub Releases (`541a92b`)
+
 ## v1.5.1 (2026-12-30)
 
 > Alterações desde `v1.5.0`.
