@@ -6,6 +6,7 @@ import { parseBackupJSON } from '../src/services/backup.js';
 import { esc, formatClock, formatVolume } from '../src/utils/format.js';
 import {
   calculatePlatesPerSide,
+  computeMuscleVolume,
   computeProgressionTarget,
   computeSessionStats,
   computeWeeklySummary,
@@ -240,4 +241,47 @@ test('parseRepsTargetRange, formatEffortLabel e computeProgressionTarget funcion
   assert.equal(progReps.action, 'add_reps');
   assert.equal(progReps.suggestedWeight, 30);
   assert.equal(progReps.suggestedReps, 9);
+});
+
+test('computeMuscleVolume contabiliza séries efetivas (1x/0.5x), diretas e exclui aquecimentos', () => {
+  const refDate = new Date(2026, 11, 2, 12, 0, 0); // Quarta 02/12/2026
+  const sessions = [
+    {
+      id: 's_m1',
+      unit: 'kg',
+      finishedAt: new Date(2026, 11, 1, 18, 0, 0).toISOString(),
+      exercises: [
+        {
+          name: 'Supino reto',
+          type: 'strength',
+          primaryMuscle: 'chest',
+          secondaryMuscles: ['triceps', 'shoulders'],
+          sets: [
+            { setType: 'warmup', weight: 40, reps: 10, completed: true },
+            { setType: 'normal', weight: 80, reps: 8, completed: true },
+            { setType: 'normal', weight: 80, reps: 8, completed: true },
+            { setType: 'normal', weight: 80, reps: 7, completed: false }
+          ]
+        }
+      ]
+    }
+  ];
+
+  const eff = computeMuscleVolume(sessions, {
+    mode: 'effective',
+    period: 'week',
+    referenceDate: refDate
+  });
+  assert.equal(eff.totalValidSets, 2);
+  assert.equal(eff.scoreMap.chest, 2);
+  assert.equal(eff.scoreMap.triceps, 1);
+  assert.equal(eff.scoreMap.shoulders, 1);
+
+  const dir = computeMuscleVolume(sessions, {
+    mode: 'direct',
+    period: 'week',
+    referenceDate: refDate
+  });
+  assert.equal(dir.scoreMap.chest, 2);
+  assert.equal(dir.scoreMap.triceps, undefined);
 });

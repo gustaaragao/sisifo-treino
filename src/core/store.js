@@ -78,7 +78,10 @@ class AppStore {
       historySubTab: 'sessions',
       selectedProgressExercise: '',
       weekOffset: 0,
-      editingWorkoutId: null
+      editingWorkoutId: null,
+      musclePeriod: 'week',
+      muscleMode: 'effective',
+      selectedMuscleId: ''
     };
     this.listeners = new Set();
   }

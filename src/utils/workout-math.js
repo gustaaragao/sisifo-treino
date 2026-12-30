@@ -430,3 +430,141 @@ export function computeWeeklySummary(sessions, workouts, displayUnit, offsetWeek
     sessions: weekSessions
   };
 }
+
+const FULL_BODY_DISTRIBUTED = ['chest', 'shoulders', 'lats', 'quadriceps', 'glutes', 'abdominals'];
+
+export function getMuscleVolumeBand(sets, period = 'week') {
+  const factor = period === '30d' ? 4 : 1;
+  if (period === 'all') return { key: 'info', label: 'Acumulado' };
+  const s = Number(sets) || 0;
+  if (s < 6 * factor) return { key: 'low', label: 'Baixo' };
+  if (s <= 14 * factor) return { key: 'ideal', label: 'Ideal' };
+  if (s <= 20 * factor) return { key: 'high', label: 'Alto' };
+  return { key: 'over', label: 'Atenção' };
+}
+
+export function computeMuscleVolume(sessions, {
+  resolveMeta = (ex) => ex,
+  displayUnit = 'kg',
+  mode = 'effective',
+  period = 'week',
+  weekOffset = 0,
+  referenceDate = new Date()
+} = {}) {
+  let filtered = Array.isArray(sessions) ? sessions : [];
+
+  if (period === 'week') {
+    const { start, end } = getWeekBounds(weekOffset, referenceDate);
+    filtered = filtered.filter((s) => {
+      const dt = new Date(s.finishedAt || s.startedAt);
+      return dt >= start && dt <= end;
+    });
+  } else if (period === '7d' || period === '30d') {
+    const days = period === '7d' ? 7 : 30;
+    const cutoff = new Date(referenceDate.getTime() - days * 86400000);
+    filtered = filtered.filter((s) => {
+      const dt = new Date(s.finishedAt || s.startedAt);
+      return dt >= cutoff && dt <= referenceDate;
+    });
+  }
+
+  const map = new Map();
+  let totalValidSets = 0;
+
+  const addCredit = (muscleId, creditSets, volumeCredit, exName, isDirect) => {
+    if (!muscleId) return;
+    if (!map.has(muscleId)) {
+      map.set(muscleId, {
+        muscleId,
+        directSets: 0,
+        effectiveSets: 0,
+        volume: 0,
+        exerciseMap: new Map()
+      });
+    }
+    const bucket = map.get(muscleId);
+    if (isDirect) bucket.directSets += creditSets;
+    bucket.effectiveSets += creditSets;
+    bucket.volume += volumeCredit;
+
+    if (exName) {
+      const prev = bucket.exerciseMap.get(exName) || { name: exName, direct: 0, effective: 0 };
+      if (isDirect) prev.direct += creditSets;
+      prev.effective += creditSets;
+      bucket.exerciseMap.set(exName, prev);
+    }
+  };
+
+  for (const sess of filtered) {
+    const sessUnit = sess.unit || 'kg';
+    for (const ex of sess.exercises || []) {
+      const validSets = (ex.sets || []).filter((st) => st.completed && !isWarmupSet(st));
+      if (!validSets.length) continue;
+
+      totalValidSets += validSets.length;
+      const meta = resolveMeta(ex) || ex;
+      const primary = meta.primaryMuscle || ex.primaryMuscle || '';
+      const secondary = Array.isArray(meta.secondaryMuscles) && meta.secondaryMuscles.length
+        ? meta.secondaryMuscles
+        : (Array.isArray(ex.secondaryMuscles) ? ex.secondaryMuscles : []);
+
+      let exVol = 0;
+      if (ex.type !== 'timed') {
+        for (const st of validSets) {
+          const w = convertWeight(st.weight, sessUnit, displayUnit);
+          exVol += w * (Number(st.reps) || 0);
+        }
+      }
+
+      if (primary === 'full_body') {
+        for (const region of FULL_BODY_DISTRIBUTED) {
+          addCredit(region, validSets.length * 0.5, exVol / FULL_BODY_DISTRIBUTED.length, ex.name, true);
+        }
+      } else if (primary) {
+        addCredit(primary, validSets.length, exVol, ex.name, true);
+      }
+
+      for (const sec of secondary) {
+        if (!sec || sec === primary) continue;
+        addCredit(sec, validSets.length * 0.5, exVol * 0.5, ex.name, false);
+      }
+    }
+  }
+
+  const groups = [];
+  const scoreMap = {};
+
+  for (const bucket of map.values()) {
+    const sets = roundClean(mode === 'direct' ? bucket.directSets : bucket.effectiveSets);
+    if (sets <= 0) continue;
+    const exercises = Array.from(bucket.exerciseMap.values())
+      .map((item) => ({
+        name: item.name,
+        sets: roundClean(mode === 'direct' ? item.direct : item.effective)
+      }))
+      .filter((item) => item.sets > 0)
+      .sort((a, b) => b.sets - a.sets);
+
+    scoreMap[bucket.muscleId] = sets;
+    groups.push({
+      muscleId: bucket.muscleId,
+      sets,
+      directSets: roundClean(bucket.directSets),
+      effectiveSets: roundClean(bucket.effectiveSets),
+      volume: Math.round(bucket.volume),
+      band: getMuscleVolumeBand(sets, period),
+      exercises
+    });
+  }
+
+  groups.sort((a, b) => b.sets - a.sets || b.volume - a.volume);
+
+  return {
+    period,
+    mode,
+    totalValidSets,
+    totalSessions: filtered.length,
+    groups,
+    scoreMap
+  };
+}

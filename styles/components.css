@@ -1668,3 +1668,73 @@
   color: var(--text);
   margin-bottom: 2px;
 }
+
+/* === Mapa Corporal Heatmap & Volume Muscular === */
+.mm-region.mm-clickable { cursor: pointer; }
+.mm-region.mm-heat-0 { fill: #202026; stroke: #33333c; }
+.mm-region.mm-heat-1 { fill: #45454e; stroke: #60606b; }
+.mm-region.mm-heat-2 { fill: #767682; stroke: #9898a6; }
+.mm-region.mm-heat-3 { fill: #b4b4be; stroke: #d4d4dc; }
+.mm-region.mm-heat-4 { fill: #f4f4f5; stroke: #ffffff; stroke-width: 1.3; }
+.mm-region.mm-selected { stroke: #ffffff; stroke-width: 2.2; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.55)); }
+
+.mm-dot-heat-0 { background: #202026; box-shadow: 0 0 0 1px #3f3f46; }
+.mm-dot-heat-1 { background: #45454e; }
+.mm-dot-heat-2 { background: #767682; }
+.mm-dot-heat-3 { background: #b4b4be; }
+.mm-dot-heat-4 { background: #f4f4f5; box-shadow: 0 0 0 1px #ffffff; }
+
+.muscle-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.muscle-bar-item {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.muscle-bar-item:hover { background: var(--bg-surface-hover); }
+.muscle-bar-item.selected { border-color: var(--primary-border); background: var(--primary-soft); }
+
+.muscle-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.muscle-bar-name { font-weight: 700; }
+
+.muscle-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  overflow: hidden;
+}
+
+.muscle-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #71717a, #e4e4e7);
+}
+
+.muscle-band-ideal { background: var(--primary-soft); color: #f4f4f5; border-color: var(--primary-border); }
+.muscle-band-high { background: rgba(250, 204, 21, 0.1); color: #fde68a; border-color: rgba(250, 204, 21, 0.4); }
+.muscle-band-over { background: var(--danger-soft); color: #fca5a5; border-color: var(--danger-border); }
+.muscle-band-low { background: var(--bg-input); color: var(--text-subtle); }
+
+.muscle-detail-card {
+  border-color: var(--primary-border);
+}

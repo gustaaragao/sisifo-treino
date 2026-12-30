@@ -17,7 +17,12 @@ import {
   formatVolume,
   roundClean
 } from '../utils/format.js';
-import { computeSessionStats, computeWeeklySummary, convertWeight } from '../utils/workout-math.js';
+import {
+  computeMuscleVolume,
+  computeSessionStats,
+  computeWeeklySummary,
+  convertWeight
+} from '../utils/workout-math.js';
 
 function renderSessionsSubView(container) {
   const { sessions, settings } = store.state;
@@ -271,24 +276,177 @@ function renderProgressSubView(container) {
   };
 }
 
+function renderMusclesSubView(container) {
+  const { sessions, settings, exerciseLibrary } = store.state;
+  const period = store.ui.musclePeriod || 'week';
+  const mode = store.ui.muscleMode || 'effective';
+  const selectedMuscleId = store.ui.selectedMuscleId || '';
+
+  const report = computeMuscleVolume(sessions, {
+    resolveMeta: (ex) => resolveExerciseMetadata(ex, exerciseLibrary),
+    displayUnit: settings.unit,
+    mode,
+    period,
+    weekOffset: store.ui.weekOffset
+  });
+
+  const maxSets = report.groups.length ? Math.max(...report.groups.map((g) => g.sets), 1) : 1;
+  const selectedGroup = report.groups.find((g) => g.muscleId === selectedMuscleId) || null;
+
+  const periodLabels = [
+    { id: 'week', label: 'Semana' },
+    { id: '7d', label: '7 dias' },
+    { id: '30d', label: '30 dias' },
+    { id: 'all', label: 'Tudo' }
+  ];
+
+  const detailCardHtml = selectedMuscleId
+    ? (selectedGroup
+      ? `
+        <section class="card muscle-detail-card">
+          <div class="section-label">
+            <span>${esc(getMuscleLabel(selectedGroup.muscleId))}</span>
+            <span class="badge badge-primary tabular">${formatNumber(selectedGroup.sets, 1)} séries</span>
+          </div>
+          <div class="text-xs text-muted mb-2">
+            Diretas: ${formatNumber(selectedGroup.directSets, 1)} · Efetivas (1x/0,5x): ${formatNumber(selectedGroup.effectiveSets, 1)} · Volume: ${esc(formatVolume(selectedGroup.volume, settings.unit))}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${selectedGroup.exercises.map((ex) => `
+              <span class="badge tabular">${esc(ex.name)} · ${formatNumber(ex.sets, 1)}s</span>
+            `).join('')}
+          </div>
+        </section>
+      `
+      : `
+        <section class="card muscle-detail-card">
+          <div class="section-label">
+            <span>${esc(getMuscleLabel(selectedMuscleId))}</span>
+            <span class="badge">0 séries</span>
+          </div>
+          <p class="text-xs text-muted" style="margin:0;">Nenhuma série válida registrada para este grupo muscular no período selecionado.</p>
+        </section>
+      `)
+    : '';
+
+  return {
+    html: `
+      <section class="card">
+        <div class="filter-chips-row" role="group" aria-label="Período do volume muscular">
+          ${periodLabels.map((p) => `
+            <button type="button" class="filter-chip ${period === p.id ? 'active' : ''}" data-hist-action="muscle-period" data-val="${p.id}">
+              ${esc(p.label)}
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="segmented" style="margin-bottom:12px;">
+          <button type="button" class="segmented-btn ${mode === 'effective' ? 'active' : ''}" data-hist-action="muscle-mode" data-val="effective">
+            Efetivas (1× / 0,5×)
+          </button>
+          <button type="button" class="segmented-btn ${mode === 'direct' ? 'active' : ''}" data-hist-action="muscle-mode" data-val="direct">
+            Diretas (1×)
+          </button>
+        </div>
+
+        <div class="stat-grid mb-3">
+          <div class="stat-box">
+            <span class="stat-label">Séries válidas</span>
+            <span class="stat-value tabular">${report.totalValidSets}</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Grupos ativos</span>
+            <span class="stat-value tabular">${report.groups.length}</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Sessões</span>
+            <span class="stat-value tabular">${report.totalSessions}</span>
+          </div>
+        </div>
+
+        <app-muscle-map id="history-muscle-heatmap"></app-muscle-map>
+        <p class="text-xs text-muted mt-2" style="text-align:center;margin-bottom:0;">
+          Toque em qualquer músculo no mapa ou na lista abaixo para ver os exercícios.
+        </p>
+      </section>
+
+      ${detailCardHtml}
+
+      <section class="card">
+        <div class="section-label">
+          <span>Distribuição por grupo muscular</span>
+          <span>${mode === 'effective' ? 'Séries efetivas' : 'Séries diretas'}</span>
+        </div>
+        ${report.groups.length === 0 ? `
+          <div class="empty-state" style="padding:22px 10px;">
+            <span class="empty-state-icon">🧬</span>
+            <h3>Sem séries válidas neste período</h3>
+            <p>Finalize treinos para visualizar o mapa de calor e o equilíbrio de volume semanal.</p>
+          </div>
+        ` : `
+          <div class="muscle-bars-list">
+            ${report.groups.map((g) => {
+              const pct = Math.max(6, Math.round((g.sets / maxSets) * 100));
+              const isSel = g.muscleId === selectedMuscleId;
+              return `
+                <button type="button" class="muscle-bar-item ${isSel ? 'selected' : ''}" data-hist-action="select-muscle" data-muscle="${esc(g.muscleId)}">
+                  <div class="muscle-bar-top">
+                    <span class="muscle-bar-name">${esc(getMuscleLabel(g.muscleId))}</span>
+                    <span style="display:flex;align-items:center;gap:6px;">
+                      <span class="badge muscle-band-${esc(g.band.key)}">${esc(g.band.label)}</span>
+                      <strong class="tabular">${formatNumber(g.sets, 1)} s</strong>
+                    </span>
+                  </div>
+                  <div class="muscle-bar-track">
+                    <div class="muscle-bar-fill" style="width:${pct}%;"></div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </section>
+    `,
+    afterMount() {
+      const mapEl = container.querySelector('#history-muscle-heatmap');
+      if (mapEl) {
+        mapEl.heatmap = {
+          scores: report.scoreMap,
+          selectedMuscle: selectedMuscleId,
+          unitLabel: mode === 'effective' ? 'séries ef.' : 'séries',
+          onSelect: (muscleId) => {
+            store.setUI({ selectedMuscleId: store.ui.selectedMuscleId === muscleId ? '' : muscleId });
+          }
+        };
+      }
+    }
+  };
+}
+
 export function mountHistoryView(container) {
-  const isSessions = store.ui.historySubTab === 'sessions';
-  const sub = isSessions ? renderSessionsSubView(container) : renderProgressSubView(container);
+  const activeSub = store.ui.historySubTab || 'sessions';
+  let sub;
+  if (activeSub === 'muscles') sub = renderMusclesSubView(container);
+  else if (activeSub === 'progress') sub = renderProgressSubView(container);
+  else sub = renderSessionsSubView(container);
 
   container.innerHTML = `
     <header class="page-header">
       <div>
         <h1 class="page-title">Histórico e Evolução</h1>
-        <p class="page-subtitle">Acompanhe consistência, cargas e volume</p>
+        <p class="page-subtitle">Consistência, volume muscular e progressão</p>
       </div>
     </header>
 
     <div class="segmented" role="tablist">
-      <button type="button" class="segmented-btn ${isSessions ? 'active' : ''}" data-hist-action="subtab" data-sub="sessions" role="tab" aria-selected="${isSessions}">
-        Histórico (${store.state.sessions.length})
+      <button type="button" class="segmented-btn ${activeSub === 'sessions' ? 'active' : ''}" data-hist-action="subtab" data-sub="sessions" role="tab" aria-selected="${activeSub === 'sessions'}">
+        Sessões (${store.state.sessions.length})
       </button>
-      <button type="button" class="segmented-btn ${!isSessions ? 'active' : ''}" data-hist-action="subtab" data-sub="progress" role="tab" aria-selected="${!isSessions}">
-        Progresso por exercício
+      <button type="button" class="segmented-btn ${activeSub === 'muscles' ? 'active' : ''}" data-hist-action="subtab" data-sub="muscles" role="tab" aria-selected="${activeSub === 'muscles'}">
+        Músculos
+      </button>
+      <button type="button" class="segmented-btn ${activeSub === 'progress' ? 'active' : ''}" data-hist-action="subtab" data-sub="progress" role="tab" aria-selected="${activeSub === 'progress'}">
+        Progresso
       </button>
     </div>
 
@@ -304,6 +462,13 @@ export function mountHistoryView(container) {
 
     if (act === 'subtab') {
       store.setUI({ historySubTab: btn.dataset.sub });
+    } else if (act === 'muscle-period') {
+      store.setUI({ musclePeriod: btn.dataset.val });
+    } else if (act === 'muscle-mode') {
+      store.setUI({ muscleMode: btn.dataset.val });
+    } else if (act === 'select-muscle') {
+      const m = btn.dataset.muscle;
+      store.setUI({ selectedMuscleId: store.ui.selectedMuscleId === m ? '' : m });
     } else if (act === 'week-shift') {
       store.setUI({ weekOffset: Math.min(0, store.ui.weekOffset + Number(btn.dataset.delta)) });
     } else if (act === 'go-home') {
