@@ -1829,3 +1829,47 @@
 .history-subtabs {
   margin-bottom: 12px;
 }
+
+/* === Seções expansíveis leves em Configurações === */
+.settings-details {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+.settings-details-summary {
+  list-style: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.settings-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-details-summary::after {
+  content: "+";
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-subtle);
+  margin-left: auto;
+}
+
+.settings-details[open] > .settings-details-summary::after {
+  content: "−";
+}
+
+.settings-details[open] > .settings-details-summary {
+  color: var(--text);
+}
+
+.settings-details-body {
+  padding-top: 10px;
+}

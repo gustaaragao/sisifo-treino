@@ -46,7 +46,7 @@ function formatSnapshotDate(iso) {
 }
 
 function getInstallModeLabel(mode) {
-  if (mode === 'apk') return 'APK Android (Offline)';
+  if (mode === 'apk') return 'APK Android';
   if (mode === 'installed') return 'App instalado';
   if (mode === 'standalone-file') return 'Arquivo offline';
   return 'Navegador';
@@ -60,72 +60,38 @@ function openApkGuideModal() {
       <button type="button" class="btn-icon" data-modal-action="close" aria-label="Fechar">✕</button>
     </div>
     <p class="text-sm text-muted" style="margin:0 0 12px;line-height:1.5;">
-      O <strong>Sísifo Treino</strong> é compilado como um <strong>APK Android 100% offline</strong> (WebView com assets embutidos no próprio aplicativo), sem depender de servidor ou site externo.
+      O <strong>Sísifo Treino</strong> é compilado como um <strong>APK Android 100% offline</strong> (WebView com assets embutidos no próprio aplicativo), sem depender de servidor externo.
     </p>
     <div class="detail-section" style="margin-bottom:14px;">
       <div style="font-weight:700;font-size:0.92rem;margin-bottom:4px;">Como atualizar no celular</div>
       <p class="text-xs text-muted" style="margin:0;line-height:1.45;">
-        Baixe o novo arquivo <code>sisifo-treino.apk</code> na página de <strong>Releases</strong> do repositório no GitHub e instale por cima da versão atual. Seus treinos, fichas e histórico permanecem preservados no aparelho.
+        Baixe o novo <code>sisifo-treino.apk</code> na página de <strong>Releases</strong> do GitHub e instale por cima. Seus treinos, fichas e histórico permanecem preservados quando assinado com a mesma keystore fixa.
       </p>
     </div>
     <button type="button" class="btn btn-primary btn-block" data-modal-action="close">Entendi</button>
   `);
 }
 
-function renderPwaCardContent(pwa) {
-  const builtAtLabel = pwa.builtAt ? `Build ${formatSnapshotDate(pwa.builtAt)}` : '';
-
-  if (pwa.isNativeApk) {
-    return `
-      <div class="section-label">
-        <span>Aplicativo Android (APK Offline)</span>
-        <span class="badge tabular">${esc(pwa.version)}</span>
-      </div>
-
-      <div class="pwa-meta-row">
-        <span class="badge badge-primary">● 100% Offline</span>
-        <span class="badge">${esc(getInstallModeLabel(pwa.installMode))}</span>
-        ${builtAtLabel ? `<span class="badge tabular">${esc(builtAtLabel)}</span>` : ''}
-      </div>
-
-      <p class="text-sm text-muted" style="margin:0 0 12px;">
-        Todos os arquivos rodam localmente dentro do APK, sem precisar de internet. Para atualizar para uma nova versão, instale o novo <code>sisifo-treino.apk</code> das Releases do GitHub — seus treinos e histórico serão mantidos.
-      </p>
-
-      <button type="button" class="btn btn-secondary btn-sm btn-block" data-set-action="apk-info">
-        🤖 Como atualizar o APK
-      </button>
-    `;
-  }
-
+function renderAppInfoSummary(pwa) {
   return `
     <div class="section-label">
-      <span>Aplicativo e Versão</span>
+      <span>Aplicativo</span>
       <span class="badge tabular">${esc(pwa.version)}</span>
     </div>
-
     <div class="pwa-meta-row">
-      <span class="badge badge-primary">● Offline-first</span>
+      <span class="badge badge-primary">100% Offline</span>
       <span class="badge">${esc(getInstallModeLabel(pwa.installMode))}</span>
-      ${builtAtLabel ? `<span class="badge tabular">${esc(builtAtLabel)}</span>` : ''}
     </div>
-
-    <p class="text-sm text-muted" style="margin:0 0 12px;">
-      ${pwa.isStandaloneFile
-        ? 'Modo arquivo único offline. Para melhor experiência no celular, instale o arquivo sisifo-treino.apk gerado nas GitHub Releases.'
-        : 'Este projeto gera o aplicativo Android APK 100% offline via GitHub Actions (sem hospedagem web) e uma cópia extraível em HTML único.'}
-    </p>
-
-    ${!pwa.isStandaloneFile ? `
-      <div class="btn-row mt-2">
+    <div class="btn-row">
+      ${!pwa.isNativeApk && !pwa.isStandaloneFile ? `
         <a class="btn btn-secondary btn-sm" style="text-decoration:none;" href="./sisifo-treino-offline.html" download="sisifo-treino-offline.html">
-          ⬇ Cópia offline (.html)
+          Cópia offline (.html)
         </a>
-        <button type="button" class="btn btn-secondary btn-sm" data-set-action="apk-info">
-          🤖 Sobre o APK Android
-        </button>
-      </div>
-    ` : ''}
+      ` : ''}
+      <button type="button" class="btn btn-secondary btn-sm" data-set-action="apk-info">
+        Sobre o APK Android
+      </button>
+    </div>
   `;
 }
 
@@ -142,102 +108,50 @@ export function mountSettingsView(container) {
     <header class="page-header">
       <div>
         <h1 class="page-title">Configurações</h1>
-        <p class="page-subtitle">Preferências, backups, APK e atualizações</p>
+        <p class="page-subtitle">Treino, backup e dados locais</p>
       </div>
     </header>
 
-    <section class="card" id="settings-pwa-card">
-      ${renderPwaCardContent(pwa)}
-    </section>
-
     <section class="card">
-      <div class="section-label">
-        <span>Backup e Exportação</span>
-        <span class="badge tabular">${store.state.sessions.length} treino(s)</span>
+      <div class="section-label"><span>Preferências de treino</span></div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>Unidade</label>
+          <div class="segmented" style="margin-bottom:0;">
+            <button type="button" class="segmented-btn ${s.unit === 'kg' ? 'active' : ''}" data-set-action="unit" data-val="kg">kg</button>
+            <button type="button" class="segmented-btn ${s.unit === 'lb' ? 'active' : ''}" data-set-action="unit" data-val="lb">lb</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Passo (${esc(s.unit)})</label>
+          <div class="segmented" style="margin-bottom:0;">
+            <button type="button" class="segmented-btn ${s.weightStep === 1 ? 'active' : ''}" data-set-action="step" data-val="1">1</button>
+            <button type="button" class="segmented-btn ${s.weightStep === 2.5 ? 'active' : ''}" data-set-action="step" data-val="2.5">2,5</button>
+            <button type="button" class="segmented-btn ${s.weightStep === 5 ? 'active' : ''}" data-set-action="step" data-val="5">5</button>
+          </div>
+        </div>
       </div>
 
-      <div class="backup-health backup-health--${esc(health.level)}">
-        <div class="backup-health-title">${esc(health.title)}</div>
-        <div class="text-xs text-muted">${esc(health.subtitle)} · ${esc(lastBackupText)}</div>
-      </div>
-
-      <button type="button" class="btn btn-primary btn-block mb-2" data-set-action="share-backup">
-        📤 Compartilhar backup (Drive / WhatsApp)
-      </button>
-
-      <div class="backup-actions-grid mb-2">
-        <button type="button" class="btn btn-secondary btn-sm" data-set-action="export">⬇ Baixar JSON</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-set-action="copy-backup">📋 Copiar JSON</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-set-action="import">⬆ Importar arquivo</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-set-action="paste-backup">📥 Colar JSON</button>
-      </div>
-
-      <div class="backup-actions-grid">
-        <button type="button" class="btn btn-secondary btn-sm" data-set-action="export-csv">
-          📊 Exportar CSV
-        </button>
-        <button type="button" class="btn btn-secondary btn-sm" data-set-action="import-csv">
-          📥 Importar CSV (Strong/Hevy)
-        </button>
-      </div>
-
-      <input id="settings-import-file" type="file" accept="application/json,.json,text/plain,.txt" class="sr-only" />
-      <input id="settings-import-csv-file" type="file" accept=".csv,text/csv,text/plain" class="sr-only" />
-    </section>
-
-    <section class="card" id="settings-snapshots-card">
-      <div class="section-label">
-        <span>Cofre local (Auto-Snapshots)</span>
-        <span class="badge" id="storage-persist-badge">Carregando...</span>
-      </div>
-      <p class="text-xs text-muted" style="margin:0 0 10px;">
-        O app salva automaticamente pontos de restauração locais a cada treino concluído e antes de importar ou apagar dados.
-      </p>
-      <div id="snapshots-list-wrap" class="snapshot-list">
-        <div class="text-xs text-muted">Carregando pontos de restauração...</div>
-      </div>
-      <button type="button" class="btn btn-secondary btn-sm btn-block mt-2" data-set-action="create-snapshot">
-        📸 Criar ponto de restauração agora
-      </button>
-    </section>
-
-    <section class="card">
-      <div class="section-label"><span>Unidades e incremento</span></div>
-      <div class="field">
-        <label>Unidade de peso</label>
-        <div class="segmented" style="margin-bottom:0;">
-          <button type="button" class="segmented-btn ${s.unit === 'kg' ? 'active' : ''}" data-set-action="unit" data-val="kg">Quilos (kg)</button>
-          <button type="button" class="segmented-btn ${s.unit === 'lb' ? 'active' : ''}" data-set-action="unit" data-val="lb">Libras (lb)</button>
+      <div class="grid-2">
+        <div class="field">
+          <label>Esforço</label>
+          <div class="segmented" style="margin-bottom:0;">
+            <button type="button" class="segmented-btn ${(s.effortScale || 'rir') === 'rir' ? 'active' : ''}" data-set-action="effort-scale" data-val="rir">RIR</button>
+            <button type="button" class="segmented-btn ${s.effortScale === 'rpe' ? 'active' : ''}" data-set-action="effort-scale" data-val="rpe">RPE</button>
+            <button type="button" class="segmented-btn ${s.effortScale === 'off' ? 'active' : ''}" data-set-action="effort-scale" data-val="off">Off</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Fórmula 1RM</label>
+          <div class="segmented" style="margin-bottom:0;">
+            <button type="button" class="segmented-btn ${(s.oneRepMaxFormula || 'epley') === 'epley' ? 'active' : ''}" data-set-action="orm-formula" data-val="epley">Epley</button>
+            <button type="button" class="segmented-btn ${s.oneRepMaxFormula === 'brzycki' ? 'active' : ''}" data-set-action="orm-formula" data-val="brzycki">Brzycki</button>
+          </div>
         </div>
       </div>
 
       <div class="field">
-        <label>Passo dos botões − / + de carga</label>
-        <div class="segmented" style="margin-bottom:0;">
-          <button type="button" class="segmented-btn ${s.weightStep === 1 ? 'active' : ''}" data-set-action="step" data-val="1">1 ${esc(s.unit)}</button>
-          <button type="button" class="segmented-btn ${s.weightStep === 2.5 ? 'active' : ''}" data-set-action="step" data-val="2.5">2,5 ${esc(s.unit)}</button>
-          <button type="button" class="segmented-btn ${s.weightStep === 5 ? 'active' : ''}" data-set-action="step" data-val="5">5 ${esc(s.unit)}</button>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>Escala de esforço por série</label>
-        <div class="segmented" style="margin-bottom:0;">
-          <button type="button" class="segmented-btn ${(s.effortScale || 'rir') === 'rir' ? 'active' : ''}" data-set-action="effort-scale" data-val="rir">RIR</button>
-          <button type="button" class="segmented-btn ${s.effortScale === 'rpe' ? 'active' : ''}" data-set-action="effort-scale" data-val="rpe">RPE</button>
-          <button type="button" class="segmented-btn ${s.effortScale === 'off' ? 'active' : ''}" data-set-action="effort-scale" data-val="off">Desativado</button>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>Fórmula de 1RM estimado</label>
-        <div class="segmented" style="margin-bottom:0;">
-          <button type="button" class="segmented-btn ${(s.oneRepMaxFormula || 'epley') === 'epley' ? 'active' : ''}" data-set-action="orm-formula" data-val="epley">Epley (Padrão)</button>
-          <button type="button" class="segmented-btn ${s.oneRepMaxFormula === 'brzycki' ? 'active' : ''}" data-set-action="orm-formula" data-val="brzycki">Brzycki</button>
-        </div>
-      </div>
-
-      <div class="field" style="margin-bottom:0;">
         <label for="default-rest-input">Descanso padrão (segundos)</label>
         <div style="display:flex;gap:8px;align-items:center;">
           <input id="default-rest-input" type="number" inputmode="numeric" min="10" max="600" class="input tabular" value="${esc(s.defaultRest)}" />
@@ -246,49 +160,103 @@ export function mountSettingsView(container) {
           <button type="button" class="btn btn-secondary btn-sm" data-set-action="preset-rest" data-val="120">120s</button>
         </div>
       </div>
-    </section>
 
-    <section class="card">
-      <div class="section-label"><span>Alertas e tela durante o treino</span></div>
+      <div class="divider"></div>
+
       <div class="switch-row">
         <div>
           <div style="font-weight:700;">Manter tela acesa no treino</div>
-          <div class="text-xs text-muted">Evita o celular bloquear enquanto o treino estiver ativo</div>
+          <div class="text-xs text-muted">Evita bloqueio enquanto há treino ativo</div>
         </div>
         <button type="button" class="switch ${s.keepScreenOn !== false ? 'on' : ''}" role="switch" aria-checked="${s.keepScreenOn !== false}" aria-label="Ativar ou desativar tela acesa no treino" data-set-action="toggle" data-key="keepScreenOn"></button>
       </div>
       <div class="switch-row">
         <div>
-          <div style="font-weight:700;">Som ao terminar descanso</div>
-          <div class="text-xs text-muted">Bipe suave e notificação nativa no APK</div>
+          <div style="font-weight:700;">Som no fim do descanso</div>
+          <div class="text-xs text-muted">Bipe e notificação nativa no APK</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
-          <button type="button" class="btn btn-secondary btn-sm" data-set-action="test-sound">Testar</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-set-action="test-sound">Testar</button>
           <button type="button" class="switch ${s.soundEnabled ? 'on' : ''}" role="switch" aria-checked="${s.soundEnabled}" aria-label="Ativar ou desativar som" data-set-action="toggle" data-key="soundEnabled"></button>
         </div>
       </div>
       <div class="switch-row">
         <div>
-          <div style="font-weight:700;">Vibração ao terminar descanso</div>
-          <div class="text-xs text-muted">Suportado na maioria dos celulares Android</div>
+          <div style="font-weight:700;">Vibração no fim do descanso</div>
+          <div class="text-xs text-muted">Haptics e alerta ao terminar séries</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
-          <button type="button" class="btn btn-secondary btn-sm" data-set-action="test-vibe">Testar</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-set-action="test-vibe">Testar</button>
           <button type="button" class="switch ${s.vibrationEnabled ? 'on' : ''}" role="switch" aria-checked="${s.vibrationEnabled}" aria-label="Ativar ou desativar vibração" data-set-action="toggle" data-key="vibrationEnabled"></button>
         </div>
       </div>
     </section>
 
     <section class="card">
-      <div class="section-label"><span>Gerenciamento de dados</span></div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <button type="button" class="btn btn-secondary btn-block" data-set-action="restore-default">
-          ↺ Adicionar ficha padrão PPL + Upper/Lower
-        </button>
-        <button type="button" class="btn btn-danger btn-block" data-set-action="wipe">
-          🗑 Apagar todos os dados
-        </button>
+      <div class="section-label">
+        <span>Backup e Dados</span>
+        <span class="badge tabular">${store.state.sessions.length} treino(s)</span>
       </div>
+
+      <div class="backup-health backup-health--${esc(health.level)}">
+        <div class="backup-health-title">${esc(health.title)}</div>
+        <div class="text-xs text-muted">${esc(lastBackupText)}</div>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-block mb-2" data-set-action="share-backup">
+        Compartilhar backup (JSON)
+      </button>
+
+      <div class="backup-actions-grid mb-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-set-action="import">Importar JSON</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-set-action="import-csv">Importar CSV (Strong/Hevy)</button>
+      </div>
+
+      <details class="settings-details">
+        <summary class="settings-details-summary">
+          <span>Mais opções de backup e cofre local</span>
+          <span class="badge" id="storage-persist-badge">Carregando...</span>
+        </summary>
+        <div class="settings-details-body">
+          <div class="backup-actions-grid mb-3">
+            <button type="button" class="btn btn-secondary btn-sm" data-set-action="export">Baixar JSON</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-set-action="copy-backup">Copiar JSON</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-set-action="paste-backup">Colar JSON</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-set-action="export-csv">Exportar CSV</button>
+          </div>
+
+          <div class="section-label">
+            <span>Cofre local (Auto-Snapshots)</span>
+            <button type="button" class="btn btn-ghost btn-sm" data-set-action="create-snapshot" style="min-height:36px;padding:4px 8px;">+ Criar ponto</button>
+          </div>
+          <div id="snapshots-list-wrap" class="snapshot-list">
+            <div class="text-xs text-muted">Carregando pontos de restauração...</div>
+          </div>
+        </div>
+      </details>
+
+      <input id="settings-import-file" type="file" accept="application/json,.json,text/plain,.txt" class="sr-only" />
+      <input id="settings-import-csv-file" type="file" accept=".csv,text/csv,text/plain" class="sr-only" />
+    </section>
+
+    <section class="card">
+      <div id="settings-pwa-card">
+        ${renderAppInfoSummary(pwa)}
+      </div>
+
+      <details class="settings-details mt-3">
+        <summary class="settings-details-summary">
+          <span>Restaurar ficha padrão ou apagar dados</span>
+        </summary>
+        <div class="settings-details-body" style="display:flex;flex-direction:column;gap:10px;">
+          <button type="button" class="btn btn-secondary btn-block btn-sm" data-set-action="restore-default">
+            Adicionar ficha padrão PPL + Upper/Lower
+          </button>
+          <button type="button" class="btn btn-danger btn-block btn-sm" data-set-action="wipe">
+            Apagar todos os dados
+          </button>
+        </div>
+      </details>
     </section>
   `;
 
@@ -342,13 +310,13 @@ export function mountSettingsView(container) {
 
     if (persistBadge) {
       persistBadge.textContent = storageHealth.persisted
-        ? '✓ Armazenamento persistente'
+        ? `${snaps.length} salvo(s) · Persistente`
         : `${snaps.length} salvo(s)`;
     }
 
     if (!snapshotsWrap) return;
     if (!snaps.length) {
-      snapshotsWrap.innerHTML = `<div class="text-xs text-muted">Nenhum ponto de restauração salvo ainda. Conclua um treino ou clique no botão abaixo.</div>`;
+      snapshotsWrap.innerHTML = '<div class="text-xs text-muted">Nenhum ponto de restauração salvo ainda.</div>';
       return;
     }
 
@@ -371,7 +339,7 @@ export function mountSettingsView(container) {
 
   const unsubscribePwa = subscribePWA((nextPwa) => {
     if (destroyed || !pwaCard) return;
-    pwaCard.innerHTML = renderPwaCardContent(nextPwa);
+    pwaCard.innerHTML = renderAppInfoSummary(nextPwa);
   });
 
   const onCsvFileChange = (e) => {
@@ -386,7 +354,7 @@ export function mountSettingsView(container) {
         const fmtLabels = { strong: 'Strong', hevy: 'Hevy', sisifo: 'Sísifo Treino' };
         getModal().confirm({
           title: `Importar CSV (${fmtLabels[parsed.format] || parsed.format})?`,
-          message: `Foram detectadas ${parsed.sessions.length} sessão(ões) (${parsed.rowsImported} séries). Elas serão mescladas ao seu histórico sem apagar treinos existentes (um snapshot automático será criado antes).`,
+          message: `Foram detectadas ${parsed.sessions.length} sessão(ões) (${parsed.rowsImported} séries). Elas serão mescladas ao seu histórico sem apagar treinos existentes.`,
           confirmText: 'Importar sessões',
           onConfirm: async () => {
             await storage.saveSnapshot(store.state, {
@@ -499,7 +467,7 @@ export function mountSettingsView(container) {
       const res = await copyBackupToClipboard(store.state);
       if (res.ok) {
         markBackupDone();
-        showToast('Backup JSON copiado! Cole no WhatsApp, Drive ou Notas.');
+        showToast('Backup JSON copiado!');
       } else {
         showToast('Não foi possível copiar neste aparelho. Use Baixar JSON.', true);
       }
@@ -523,7 +491,7 @@ export function mountSettingsView(container) {
         reason: 'manual',
         label: 'Ponto de restauração manual'
       });
-      showToast('Ponto de restauração salvo no aparelho!');
+      showToast('Ponto de restauração salvo!');
       refreshSnapshotsUI();
     } else if (act === 'restore-snapshot') {
       const snap = await storage.getSnapshot(btn.dataset.snapId);
@@ -553,7 +521,7 @@ export function mountSettingsView(container) {
     } else if (act === 'restore-default') {
       getModal().confirm({
         title: 'Adicionar ficha padrão PPL + Upper/Lower?',
-        message: 'Será criada uma nova ficha com o plano Push/Pull/Legs + Upper/Lower (5x Low Volume) completo e ela ficará ativa. Suas fichas atuais e histórico serão mantidos.',
+        message: 'Será criada uma nova ficha com o plano Push/Pull/Legs + Upper/Lower (5x Low Volume) e ela ficará ativa. Suas fichas atuais e histórico serão mantidos.',
         confirmText: 'Restaurar ficha padrão',
         onConfirm: () => {
           const workouts = createDefaultWorkouts().map((w) => ({
@@ -586,7 +554,7 @@ export function mountSettingsView(container) {
           clearStopwatches();
           restTimer.stop();
           await store.resetAll();
-          showToast('Dados apagados. Você ainda pode recuperar no Cofre Local em Configurações.');
+          showToast('Dados apagados. Você ainda pode recuperar no Cofre Local.');
         }
       });
     }
