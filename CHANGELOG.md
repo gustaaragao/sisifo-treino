@@ -2,6 +2,14 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v1.6.1 (2026-12-30)
+
+> Alterações desde `v1.6.0`.
+
+### 🔧 Manutenção e Documentação
+- adicionando package-lock.json (`4f1f0a5`)
+- **e2e:** aguardar renderização antes de clicar para evitar flakiness no CI (`113b3e6`)
+
 ## v1.6.0 (2026-12-30)
 
 > Alterações desde `v1.5.1`.

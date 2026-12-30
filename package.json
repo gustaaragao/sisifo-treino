@@ -1,6 +1,6 @@
 {
   "name": "sisifo-treino",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "type": "module",
   "description": "Sísifo Treino — Aplicativo pessoal Android APK 100% offline-first para registro de treinos de academia em Vanilla Web.",
