@@ -1,6 +1,11 @@
 import { REST_TIMER_STORAGE_KEY } from '../core/constants.js';
 import { store } from '../core/store.js';
-import { playRestBeep, triggerVibration } from '../utils/feedback.js';
+import {
+  cancelNativeRestAlert,
+  playRestBeep,
+  scheduleNativeRestAlert,
+  triggerVibration
+} from '../utils/feedback.js';
 
 const MAX_EXPIRED_RESTORE_MS = 10 * 60 * 1000;
 
@@ -123,6 +128,24 @@ export class RestTimerService {
     }
   }
 
+  syncNativeAlert() {
+    if (!this.snapshot.active || this.snapshot.paused || this.snapshot.finished) {
+      cancelNativeRestAlert();
+      return;
+    }
+    const delayMs = this.snapshot.endTime - Date.now();
+    if (delayMs >= 1000) {
+      const { soundEnabled, vibrationEnabled } = store.state.settings;
+      scheduleNativeRestAlert(delayMs, {
+        label: this.snapshot.label,
+        soundEnabled,
+        vibrationEnabled
+      });
+    } else {
+      cancelNativeRestAlert();
+    }
+  }
+
   start(seconds, label = 'Descanso') {
     const fallback = store.state.settings.defaultRest || 90;
     const total = Math.max(5, Math.floor(Number(seconds) || fallback));
@@ -136,6 +159,7 @@ export class RestTimerService {
       label
     };
     this.saveToStorage();
+    this.syncNativeAlert();
     this.ensureTicker();
     this.emit();
   }
@@ -143,6 +167,7 @@ export class RestTimerService {
   stop() {
     this.snapshot = { ...this.snapshot, active: false, finished: false };
     this.saveToStorage();
+    cancelNativeRestAlert();
     this.stopTickerIfIdle();
     this.emit();
   }
@@ -172,6 +197,7 @@ export class RestTimerService {
       };
     }
     this.saveToStorage();
+    this.syncNativeAlert();
     this.emit();
   }
 
@@ -193,6 +219,7 @@ export class RestTimerService {
       };
     }
     this.saveToStorage();
+    this.syncNativeAlert();
     this.emit();
   }
 
@@ -202,6 +229,7 @@ export class RestTimerService {
     if (rem <= 0) {
       this.snapshot = { ...this.snapshot, remainingSeconds: 0, finished: true };
       this.saveToStorage();
+      cancelNativeRestAlert();
       this.emit();
       const { soundEnabled, vibrationEnabled } = store.state.settings;
       if (soundEnabled) playRestBeep();

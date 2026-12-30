@@ -13,6 +13,7 @@ import { TABS } from './core/constants.js';
 import { storage } from './core/storage.js';
 import { store } from './core/store.js';
 import { showToast } from './components/toast-stack.js';
+import { setKeepScreenOn } from './utils/feedback.js';
 import { initPWA } from './utils/pwa.js';
 import { mountHistoryView } from './views/history-view.js';
 import { mountHomeView } from './views/home-view.js';
@@ -43,10 +44,16 @@ function renderActiveView() {
   currentCleanup = mountFn(container);
 }
 
+function syncScreenAwake() {
+  const shouldKeepOn = Boolean(store.state.activeSession) && store.state.settings?.keepScreenOn !== false;
+  setKeepScreenOn(shouldKeepOn);
+}
+
 async function bootstrap() {
   initPWA();
 
   store.subscribe(({ reason }) => {
+    syncScreenAwake();
     if (reason === 'meta') return; // atualização silenciosa (ex.: digitação em input)
     renderActiveView();
   });
@@ -54,6 +61,8 @@ async function bootstrap() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       storage.save(store.state);
+    } else {
+      syncScreenAwake();
     }
   });
 

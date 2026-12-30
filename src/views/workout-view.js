@@ -33,6 +33,7 @@ import {
   updateSetField
 } from '../services/workout-session.js';
 import { resolveExerciseMetadata } from '../utils/catalog-query.js';
+import { triggerHaptic } from '../utils/feedback.js';
 import { esc, formatClock, formatDurationHuman, formatNumber, formatVolume } from '../utils/format.js';
 import { computeSessionStats, isWarmupSet, normalizeSetType } from '../utils/workout-math.js';
 import { promptAndStartWorkout } from './home-view.js';
@@ -468,6 +469,7 @@ function promptFinishWorkout() {
         const syncPlan = Boolean(sheet.querySelector('#finish-sync-plan')?.checked);
         modal.close();
         commitFinishedSession({ syncPlan });
+        if (store.state.settings.vibrationEnabled) triggerHaptic('success');
         showToast(syncPlan ? 'Treino salvo e ficha atualizada!' : 'Treino salvo no histórico!');
       });
     }
@@ -689,6 +691,9 @@ export function mountWorkoutView(container) {
     } else if (action === 'toggle-set') {
       const res = toggleSetCompleted(Number(btn.dataset.ex), Number(btn.dataset.set));
       if (res?.completed) {
+        if (store.state.settings.vibrationEnabled) {
+          triggerHaptic(res.gotPR ? 'success' : 'light');
+        }
         if (res.gotPR) showToast('🏆 Novo recorde pessoal! Série salva.');
         else if (res.restSkipped === 'dropset') showToast('Drop set salvo! Descanso pulado automaticamente.');
         else showToast('Série concluída e salva!');

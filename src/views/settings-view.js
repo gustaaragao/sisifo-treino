@@ -249,11 +249,18 @@ export function mountSettingsView(container) {
     </section>
 
     <section class="card">
-      <div class="section-label"><span>Alertas do cronômetro de descanso</span></div>
+      <div class="section-label"><span>Alertas e tela durante o treino</span></div>
+      <div class="switch-row">
+        <div>
+          <div style="font-weight:700;">Manter tela acesa no treino</div>
+          <div class="text-xs text-muted">Evita o celular bloquear enquanto o treino estiver ativo</div>
+        </div>
+        <button type="button" class="switch ${s.keepScreenOn !== false ? 'on' : ''}" role="switch" aria-checked="${s.keepScreenOn !== false}" aria-label="Ativar ou desativar tela acesa no treino" data-set-action="toggle" data-key="keepScreenOn"></button>
+      </div>
       <div class="switch-row">
         <div>
           <div style="font-weight:700;">Som ao terminar descanso</div>
-          <div class="text-xs text-muted">Bipe suave gerado localmente</div>
+          <div class="text-xs text-muted">Bipe suave e notificação nativa no APK</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <button type="button" class="btn btn-secondary btn-sm" data-set-action="test-sound">Testar</button>

@@ -181,6 +181,7 @@ export function createDefaultState() {
       defaultRest: 90,
       effortScale: 'rir',
       oneRepMaxFormula: 'epley',
+      keepScreenOn: true,
       soundEnabled: true,
       vibrationEnabled: true,
       lastBackupAt: null

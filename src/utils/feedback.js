@@ -1,4 +1,5 @@
 let audioCtx = null;
+let wakeLockSentinel = null;
 
 export function playRestBeep() {
   try {
@@ -36,9 +37,82 @@ export function triggerVibration(pattern = [220, 100, 220, 100, 320]) {
   } catch {}
 
   try {
-    if (navigator.vibrate) {
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
       navigator.vibrate(pattern);
       return true;
+    }
+  } catch {}
+  return false;
+}
+
+export function triggerHaptic(style = 'light') {
+  try {
+    if (typeof window !== 'undefined' && typeof window.SisifoAndroid?.haptic === 'function') {
+      if (window.SisifoAndroid.haptic(style)) return true;
+    }
+  } catch {}
+
+  const fallbackPatterns = {
+    light: [16],
+    medium: [30],
+    success: [22, 55, 42],
+    warning: [55, 65, 55]
+  };
+  try {
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate(fallbackPatterns[style] || [16]);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+export function setKeepScreenOn(enabled) {
+  const on = Boolean(enabled);
+  try {
+    if (typeof window !== 'undefined' && typeof window.SisifoAndroid?.setKeepScreenOn === 'function') {
+      window.SisifoAndroid.setKeepScreenOn(on);
+      return true;
+    }
+  } catch {}
+
+  // Fallback web via Screen Wake Lock API (Chrome/Android moderno)
+  try {
+    if (typeof navigator !== 'undefined' && navigator.wakeLock?.request) {
+      if (on && !wakeLockSentinel) {
+        navigator.wakeLock.request('screen')
+          .then((sentinel) => {
+            wakeLockSentinel = sentinel;
+            sentinel.addEventListener?.('release', () => {
+              wakeLockSentinel = null;
+            });
+          })
+          .catch(() => {});
+      } else if (!on && wakeLockSentinel) {
+        wakeLockSentinel.release().catch(() => {});
+        wakeLockSentinel = null;
+      }
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+export function scheduleNativeRestAlert(delayMs, { label = 'Descanso', soundEnabled = true, vibrationEnabled = true } = {}) {
+  const ms = Math.floor(Number(delayMs) || 0);
+  if (ms < 1000) return false;
+  try {
+    if (typeof window !== 'undefined' && typeof window.SisifoAndroid?.scheduleRestAlert === 'function') {
+      return Boolean(window.SisifoAndroid.scheduleRestAlert(ms, String(label || 'Descanso'), Boolean(soundEnabled), Boolean(vibrationEnabled)));
+    }
+  } catch {}
+  return false;
+}
+
+export function cancelNativeRestAlert() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.SisifoAndroid?.cancelRestAlert === 'function') {
+      return Boolean(window.SisifoAndroid.cancelRestAlert());
     }
   } catch {}
   return false;

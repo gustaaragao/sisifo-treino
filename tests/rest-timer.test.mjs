@@ -93,3 +93,53 @@ test('RestTimerService restaura como concluído se expirou recentemente e descar
     globalThis.localStorage = prevStorage;
   }
 });
+
+test('RestTimerService agenda e cancela notificação nativa Android (SisifoAndroid) corretamente', () => {
+  const prevStorage = globalThis.localStorage;
+  const prevWindow = globalThis.window;
+  const mem = createMemoryStorage();
+  globalThis.localStorage = mem;
+
+  const calls = [];
+  globalThis.window = {
+    SisifoAndroid: {
+      scheduleRestAlert: (delayMs, label, sound, vibe) => {
+        calls.push({ op: 'schedule', delayMs, label, sound, vibe });
+        return true;
+      },
+      cancelRestAlert: () => {
+        calls.push({ op: 'cancel' });
+        return true;
+      }
+    }
+  };
+
+  try {
+    const timer = new RestTimerService({ storageKey: 'test_native_bridge_timer' });
+    timer.start(60, 'Descanso · Agachamento');
+    assert.equal(calls[calls.length - 1].op, 'schedule');
+    assert.equal(calls[calls.length - 1].label, 'Descanso · Agachamento');
+    assert.ok(calls[calls.length - 1].delayMs >= 58_000);
+
+    // Pausar cancela alarme nativo
+    timer.togglePause();
+    assert.equal(calls[calls.length - 1].op, 'cancel');
+
+    // Retomar reagenda alarme nativo
+    timer.togglePause();
+    assert.equal(calls[calls.length - 1].op, 'schedule');
+
+    // Ajustar +15s reagenda com novo tempo
+    timer.adjust(15);
+    assert.equal(calls[calls.length - 1].op, 'schedule');
+    assert.ok(calls[calls.length - 1].delayMs >= 70_000);
+
+    // Stop cancela
+    timer.stop();
+    assert.equal(calls[calls.length - 1].op, 'cancel');
+  } finally {
+    globalThis.localStorage = prevStorage;
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+  }
+});
