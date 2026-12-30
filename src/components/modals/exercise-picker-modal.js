@@ -1,6 +1,6 @@
 import { EQUIPMENT_TYPES, MUSCLE_FILTER_CHIPS } from '../../core/exercise-catalog.js';
 import { store } from '../../core/store.js';
-import { formatExerciseMetaLine, searchCatalog } from '../../utils/catalog-query.js';
+import { formatExerciseMetaLine, resolveMuscleFilterChipId, searchCatalog } from '../../utils/catalog-query.js';
 import { esc } from '../../utils/format.js';
 import { getModal } from '../modal-dialog.js';
 import { openExerciseDetailModal } from './exercise-detail-modal.js';
@@ -20,7 +20,7 @@ export function openExercisePickerModal({
 } = {}) {
   const modal = getModal();
   let query = initialQuery;
-  let muscleFilter = initialMuscle;
+  let muscleFilter = resolveMuscleFilterChipId(initialMuscle);
   let equipmentFilter = initialEquipment;
 
   const equipmentOptions = [
@@ -98,7 +98,6 @@ export function openExercisePickerModal({
         if (!currentItems.length) {
           resultsEl.innerHTML = `
             <div class="empty-state" style="padding:24px 12px;">
-              <span class="empty-state-icon">🔍</span>
               <h3>Nenhum exercício encontrado</h3>
               <p>Tente outro termo ou ajuste os filtros de músculo e equipamento.</p>
             </div>

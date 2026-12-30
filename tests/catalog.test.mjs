@@ -12,6 +12,7 @@ import {
   getMergedExerciseLibrary,
   normalizeSearchText,
   resolveExerciseMetadata,
+  resolveMuscleFilterChipId,
   searchCatalog
 } from '../src/utils/catalog-query.js';
 import { estimateOneRepMax } from '../src/utils/workout-math.js';
@@ -78,6 +79,15 @@ test('busca sem acentos, aliases, filtros por grupo muscular e equipamento funci
   assert.ok(cableChest.every((e) => e.equipment === 'cable'));
 
   assert.ok(MUSCLE_FILTER_CHIPS.some((c) => c.id === 'all'));
+
+  // Músculos compostos mapeiam para seu chip agregador (usado no swap de exercício)
+  assert.equal(resolveMuscleFilterChipId('lats'), 'back');
+  assert.equal(resolveMuscleFilterChipId('upper_back'), 'back');
+  assert.equal(resolveMuscleFilterChipId('adductors'), 'adductors_abductors');
+  assert.equal(resolveMuscleFilterChipId('chest'), 'chest');
+  assert.equal(resolveMuscleFilterChipId('unknown_id'), 'all');
+  const byLats = searchCatalog({ muscleFilter: 'lats' });
+  assert.equal(byLats.length, backOnly.length);
 });
 
 test('mesclagem com biblioteca customizada preserva exercícios do usuário sem duplicar catálogo', () => {

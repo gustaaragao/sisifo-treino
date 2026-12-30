@@ -68,14 +68,17 @@ export function openSessionEditModal(sessionId) {
         sess.workoutName = sheet.querySelector('#es-name').value.trim() || sess.workoutName;
 
         const dateVal = sheet.querySelector('#es-date').value;
-        if (dateVal) {
+        const currentDateStr = toDateInputValue(sess.finishedAt || sess.startedAt);
+        if (dateVal && dateVal !== currentDateStr) {
           const oldDate = new Date(sess.finishedAt || sess.startedAt);
           const validOld = !Number.isNaN(oldDate.getTime());
           const hours = validOld ? oldDate.getHours() : 12;
           const minsOld = validOld ? oldDate.getMinutes() : 0;
+          const secsOld = validOld ? oldDate.getSeconds() : 0;
+          const msOld = validOld ? oldDate.getMilliseconds() : 0;
           const [y, m, d] = dateVal.split('-').map(Number);
           if (y && m && d) {
-            sess.finishedAt = new Date(y, m - 1, d, hours, minsOld, 0).toISOString();
+            sess.finishedAt = new Date(y, m - 1, d, hours, minsOld, secsOld, msOld).toISOString();
           }
         }
 

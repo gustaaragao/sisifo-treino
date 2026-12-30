@@ -149,6 +149,14 @@ export function resolveExerciseMetadata(exerciseOrName, userLibrary = []) {
   };
 }
 
+export function resolveMuscleFilterChipId(muscleOrChipId) {
+  if (!muscleOrChipId || muscleOrChipId === 'all') return 'all';
+  const direct = MUSCLE_FILTER_CHIPS.find((c) => c.id === muscleOrChipId);
+  if (direct) return direct.id;
+  const group = MUSCLE_FILTER_CHIPS.find((c) => Array.isArray(c.muscles) && c.muscles.includes(muscleOrChipId));
+  return group ? group.id : 'all';
+}
+
 /**
  * Filtra exercícios mesclados por texto (sem acento, cobrindo nome, aliases, músculo e equipamento),
  * chip de grupo muscular e equipamento.
@@ -157,7 +165,8 @@ export function searchCatalog({ query = '', muscleFilter = 'all', equipment = 'a
   const merged = getMergedExerciseLibrary(userLibrary);
   const q = normalizeSearchText(query);
 
-  const chip = MUSCLE_FILTER_CHIPS.find((c) => c.id === muscleFilter);
+  const chipId = resolveMuscleFilterChipId(muscleFilter);
+  const chip = MUSCLE_FILTER_CHIPS.find((c) => c.id === chipId);
   const allowedMuscles = chip && Array.isArray(chip.muscles) ? chip.muscles : null;
 
   return merged.filter((item) => {
