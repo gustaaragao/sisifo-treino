@@ -19,7 +19,7 @@ export function openWorkoutFormModal(workoutId = null) {
     <form id="workout-form">
       <div class="field">
         <label for="wf-name">Nome do treino</label>
-        <input id="wf-name" type="text" class="input" required placeholder="Ex.: Upper A (força)" value="${esc(existing?.name || '')}" />
+        <input id="wf-name" type="text" class="input" required placeholder="Ex.: Push (Peito, Ombros e Tríceps)" value="${esc(existing?.name || '')}" />
       </div>
       <div class="field">
         <label>Dias da semana</label>

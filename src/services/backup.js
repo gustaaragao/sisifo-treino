@@ -1,5 +1,10 @@
 import { APP_NAME } from '../core/constants.js';
-import { buildLibraryFromWorkouts, createDefaultWorkouts } from '../core/default-data.js';
+import {
+  buildLibraryFromWorkouts,
+  createDefaultWorkouts,
+  DEFAULT_PLAN_ID,
+  DEFAULT_PLAN_NAME
+} from '../core/default-data.js';
 import { formatTimeHM, roundClean, toDateInputValue } from '../utils/format.js';
 import { uid } from '../utils/id.js';
 
@@ -29,9 +34,9 @@ function planSignature(plan) {
 }
 
 function isUntouchedDefaultPlan(plan) {
-  if (!plan || plan.id !== 'plan_default_ul') return false;
+  if (!plan || plan.id !== DEFAULT_PLAN_ID) return false;
   const defSig = planSignature({
-    name: 'Upper/Lower 6x (Padrão)',
+    name: DEFAULT_PLAN_NAME,
     workouts: createDefaultWorkouts()
   });
   return planSignature(plan) === defSig;
@@ -228,7 +233,7 @@ export function mergeBackupState(currentState, incomingState, { createId = uid }
 
   const mergedState = {
     version: 1,
-    activePlanId: cur.activePlanId || mergedPlans[0]?.id || 'plan_default_ul',
+    activePlanId: cur.activePlanId || mergedPlans[0]?.id || DEFAULT_PLAN_ID,
     plans: mergedPlans,
     exerciseLibrary: mergedLibrary,
     sessions: mergedSessions,

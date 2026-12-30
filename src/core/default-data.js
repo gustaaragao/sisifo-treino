@@ -1,84 +1,73 @@
+export const DEFAULT_PLAN_ID = 'plan_default_ppl_ul';
+export const DEFAULT_PLAN_NAME = 'PPL + Upper/Lower 5x (Padrão)';
+
 export function createDefaultWorkouts() {
   return [
     {
-      id: 'w_upper_a',
-      name: 'Upper A (força)',
+      id: 'w_push',
+      name: 'Push (Peito, Ombros e Tríceps)',
       days: [1],
-      notes: 'Foco em progressão de carga nos compostos.',
+      notes: '11 séries válidas · Cardio opcional: 5 min corda aquecimento ou caminhada leve.',
       exercises: [
-        { id: 'ex_ua_1', catalogId: 'cat_supino_reto', name: 'Supino reto', type: 'strength', sets: 4, reps: '6-8', durationUnit: 's', rest: 120, notes: '' },
-        { id: 'ex_ua_2', catalogId: 'cat_remada_curvada', name: 'Remada curvada', type: 'strength', sets: 4, reps: '6-10', durationUnit: 's', rest: 120, notes: '' },
-        { id: 'ex_ua_3', catalogId: 'cat_desenvolvimento_halteres', name: 'Desenvolvimento com halteres', type: 'strength', sets: 3, reps: '8-10', durationUnit: 's', rest: 90, notes: '' },
-        { id: 'ex_ua_4', catalogId: 'cat_puxada_frontal', name: 'Puxada frontal', type: 'strength', sets: 3, reps: '8-10', durationUnit: 's', rest: 90, notes: '' },
-        { id: 'ex_ua_5', catalogId: 'cat_triceps_testa', name: 'Tríceps testa', type: 'strength', sets: 3, reps: '8-12', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_ua_6', catalogId: 'cat_rosca_direta', name: 'Rosca direta', type: 'strength', sets: 3, reps: '8-12', durationUnit: 's', rest: 60, notes: '' }
+        { id: 'ex_push_1', catalogId: 'cat_supino_inclinado_halteres', name: 'Supino inclinado com halteres', type: 'strength', sets: 3, reps: '6-10', durationUnit: 's', rest: 150, notes: 'RIR 1–2 · Halteres, máquina ou barra. Foco em peitoral superior e alongamento na fase excêntrica.' },
+        { id: 'ex_push_2', catalogId: 'cat_supino_reto', name: 'Supino reto', type: 'strength', sets: 2, reps: '6-10', durationUnit: 's', rest: 150, notes: 'RIR 1–2 · Halteres, barra ou máquina articulada. Controle na descida (2–3s). Apenas 2 séries válidas bem pesadas.' },
+        { id: 'ex_push_3', catalogId: 'cat_elevacao_lateral', name: 'Elevação lateral', type: 'strength', sets: 3, reps: '10-15', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Polia ou halteres. Na polia (altura do punho) há maior tensão no alongamento.' },
+        { id: 'ex_push_4', catalogId: 'cat_triceps_frances', name: 'Tríceps francês (Halter ou polia)', type: 'strength', sets: 2, reps: '8-12', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Polia/corda ou halter. Enfatiza a cabeça longa do tríceps em posição alongada.' },
+        { id: 'ex_push_5', catalogId: 'cat_triceps_corda', name: 'Tríceps corda', type: 'strength', sets: 1, reps: '10-15', durationUnit: 's', rest: 90, notes: 'RIR 0 · Pode usar 2 séries se a recuperação de cotovelo estiver ótima.' }
       ]
     },
     {
-      id: 'w_lower_a',
-      name: 'Lower A (quadríceps)',
+      id: 'w_pull',
+      name: 'Pull (Costas, Posterior e Bíceps)',
       days: [2],
-      notes: 'Ênfase em quadríceps e controle excêntrico.',
+      notes: '11 séries válidas · Cardio pós-treino: corda intervalada (8–12 min) ou corrida leve.',
       exercises: [
-        { id: 'ex_la_1', catalogId: 'cat_agachamento_livre', name: 'Agachamento livre', type: 'strength', sets: 4, reps: '6-10', durationUnit: 's', rest: 150, notes: '' },
-        { id: 'ex_la_2', catalogId: 'cat_leg_press', name: 'Leg press', type: 'strength', sets: 3, reps: '10-12', durationUnit: 's', rest: 120, notes: '' },
-        { id: 'ex_la_3', catalogId: 'cat_cadeira_extensora', name: 'Cadeira extensora', type: 'strength', sets: 3, reps: '12-15', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_la_4', catalogId: 'cat_passada', name: 'Passada', type: 'strength', sets: 3, reps: '10 por perna', durationUnit: 's', rest: 90, notes: '10 repetições por perna' },
-        { id: 'ex_la_5', catalogId: 'cat_panturrilha_em_pe', name: 'Panturrilha em pé', type: 'strength', sets: 4, reps: '12-15', durationUnit: 's', rest: 60, notes: '' }
+        { id: 'ex_pull_1', catalogId: 'cat_puxada_frontal', name: 'Puxada frontal', type: 'strength', sets: 3, reps: '6-10', durationUnit: 's', rest: 150, notes: 'RIR 1–2 · Pegada pronada ou neutra. Puxar com os cotovelos para baixo/frente.' },
+        { id: 'ex_pull_2', catalogId: 'cat_remada_pronada_alta', name: 'Remada pronada alta', type: 'strength', sets: 3, reps: '8-12', durationUnit: 's', rest: 150, notes: 'RIR 1–2 · Máquina/cavalinho ou polia. Foco em trapézio médio, romboides e parte superior das costas.' },
+        { id: 'ex_pull_3', catalogId: 'cat_crucifixo_inverso', name: 'Crucifixo inverso (Máquina ou polia)', type: 'strength', sets: 2, reps: '12-15', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Máquina ou polia. Isolamento direto para deltoide posterior.' },
+        { id: 'ex_pull_4', catalogId: 'cat_rosca_inclinada', name: 'Rosca inclinada com halteres', type: 'strength', sets: 2, reps: '8-12', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Banco 45° com halteres. Ótimo estímulo de hipertrofia em comprimento muscular alongado.' },
+        { id: 'ex_pull_5', catalogId: 'cat_rosca_martelo_polia', name: 'Rosca martelo na polia (Corda)', type: 'strength', sets: 1, reps: '10-12', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Recruta braquial e braquiorradial sem fadigar demais o antebraço.' }
       ]
     },
     {
-      id: 'w_cardio_abs_1',
-      name: 'Cardio + abdômen',
+      id: 'w_legs',
+      name: 'Legs (Quadríceps, Posterior e Panturrilha)',
       days: [3],
-      notes: 'Ritmo moderado no cardio e execução controlada no abdômen.',
+      notes: '12 séries válidas · Cardio sem impacto (máx. caminhada leve).',
       exercises: [
-        { id: 'ex_ca1_1', catalogId: 'cat_cardio_moderado', name: 'Cardio moderado', type: 'timed', sets: 1, reps: '25-35 min', durationUnit: 'min', rest: 60, notes: 'Ritmo moderado contínuo' },
-        { id: 'ex_ca1_2', catalogId: 'cat_abdominal_polia', name: 'Abdominal na polia', type: 'strength', sets: 3, reps: '10-15', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_ca1_3', catalogId: 'cat_elevacao_pernas', name: 'Elevação de pernas', type: 'strength', sets: 3, reps: '12-15', durationUnit: 's', rest: 60, notes: 'Deixe carga 0 se usar peso corporal' },
-        { id: 'ex_ca1_4', catalogId: 'cat_prancha', name: 'Prancha', type: 'timed', sets: 3, reps: '30-60 s', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_ca1_5', catalogId: 'cat_abdominal_infra', name: 'Abdominal infra', type: 'strength', sets: 3, reps: '15-20', durationUnit: 's', rest: 60, notes: '' }
+        { id: 'ex_legs_1', catalogId: 'cat_agachamento_smith', name: 'Agachamento no Smith', type: 'strength', sets: 2, reps: '6-10', durationUnit: 's', rest: 180, notes: 'RIR 1–2 · Pés levemente à frente se o foco for quadríceps; amplitude completa.' },
+        { id: 'ex_legs_2', catalogId: 'cat_leg_press', name: 'Leg press', type: 'strength', sets: 2, reps: '8-12', durationUnit: 's', rest: 150, notes: 'RIR 1–2 · Leg Press 45°. Evitar travar os joelhos no topo; foco em controle de carga.' },
+        { id: 'ex_legs_3', catalogId: 'cat_cadeira_extensora', name: 'Cadeira extensora', type: 'strength', sets: 2, reps: '10-15', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Trabalha o reto femoral no encurtamento total.' },
+        { id: 'ex_legs_4', catalogId: 'cat_cadeira_flexora', name: 'Cadeira flexora', type: 'strength', sets: 2, reps: '8-12', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Sentado. Priorizada sobre a Mesa Flexora por gerar maior alongamento dos isquiotibiais.' },
+        { id: 'ex_legs_5', catalogId: 'cat_stiff', name: 'Stiff', type: 'strength', sets: 2, reps: '6-10', durationUnit: 's', rest: 150, notes: 'RIR 1–2 · Stiff / RDL (halteres, barra ou Smith). Padrão de dobradiça de quadril essencial para posterior e glúteos.' },
+        { id: 'ex_legs_6', catalogId: 'cat_panturrilha_em_pe', name: 'Panturrilha em pé', type: 'strength', sets: 2, reps: '10-15', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Máquina ou Smith. Pausa de 1–2 segundos no ponto mais baixo (alongamento máximo).' }
       ]
     },
     {
-      id: 'w_upper_b',
-      name: 'Upper B (hipertrofia)',
-      days: [4],
-      notes: 'Maior volume e foco em conexão mente-músculo.',
-      exercises: [
-        { id: 'ex_ub_1', catalogId: 'cat_supino_inclinado_halteres', name: 'Supino inclinado com halteres', type: 'strength', sets: 4, reps: '8-12', durationUnit: 's', rest: 90, notes: '' },
-        { id: 'ex_ub_2', catalogId: 'cat_remada_unilateral', name: 'Remada unilateral', type: 'strength', sets: 4, reps: '8-12', durationUnit: 's', rest: 90, notes: '' },
-        { id: 'ex_ub_3', catalogId: 'cat_elevacao_lateral', name: 'Elevação lateral', type: 'strength', sets: 4, reps: '12-15', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_ub_4', catalogId: 'cat_crucifixo_crossover', name: 'Crucifixo ou crossover', type: 'strength', sets: 3, reps: '12-15', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_ub_5', catalogId: 'cat_face_pull', name: 'Face pull', type: 'strength', sets: 3, reps: '12-15', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_ub_6', catalogId: 'cat_triceps_corda', name: 'Tríceps corda', type: 'strength', sets: 3, reps: '10-15', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_ub_7', catalogId: 'cat_rosca_martelo', name: 'Rosca martelo', type: 'strength', sets: 3, reps: '10-12', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_ub_8', catalogId: 'cat_rosca_punho', name: 'Rosca de punho', type: 'strength', sets: 3, reps: '12-15', durationUnit: 's', rest: 60, notes: '' }
-      ]
-    },
-    {
-      id: 'w_lower_b',
-      name: 'Lower B (posterior e glúteo)',
+      id: 'w_upper',
+      name: 'Upper (Superiores Completo)',
       days: [5],
-      notes: 'Ênfase em cadeia posterior e glúteos.',
+      notes: '12 séries válidas · Cardio pós-treino: corda intervalada (8–12 min) ou corrida leve.',
       exercises: [
-        { id: 'ex_lb_1', catalogId: 'cat_stiff', name: 'Stiff', type: 'strength', sets: 4, reps: '6-10', durationUnit: 's', rest: 120, notes: '' },
-        { id: 'ex_lb_2', catalogId: 'cat_elevacao_pelvica', name: 'Elevação pélvica', type: 'strength', sets: 3, reps: '8-12', durationUnit: 's', rest: 90, notes: '' },
-        { id: 'ex_lb_3', catalogId: 'cat_mesa_flexora', name: 'Mesa flexora', type: 'strength', sets: 3, reps: '10-12', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_lb_4', catalogId: 'cat_agachamento_bulgaro', name: 'Agachamento búlgaro', type: 'strength', sets: 3, reps: '10 por perna', durationUnit: 's', rest: 90, notes: '10 repetições por perna' },
-        { id: 'ex_lb_5', catalogId: 'cat_panturrilha_sentado', name: 'Panturrilha sentado', type: 'strength', sets: 4, reps: '12-15', durationUnit: 's', rest: 60, notes: '' }
+        { id: 'ex_upper_1', catalogId: 'cat_supino_inclinado_halteres', name: 'Supino inclinado com halteres', type: 'strength', sets: 2, reps: '8-12', durationUnit: 's', rest: 150, notes: 'RIR 1–2 · Máquina ou halteres. Estímulo secundário para peitoral na semana.' },
+        { id: 'ex_upper_2', catalogId: 'cat_puxada_frontal', name: 'Puxada frontal', type: 'strength', sets: 2, reps: '8-12', durationUnit: 's', rest: 150, notes: 'RIR 1–2 · Pegada neutra ou supinada. Foco em dorsal com boa amplitude de alongamento.' },
+        { id: 'ex_upper_3', catalogId: 'cat_remada_baixa', name: 'Remada baixa na polia', type: 'strength', sets: 2, reps: '8-12', durationUnit: 's', rest: 120, notes: 'RIR 1–2 · Polia baixa ou unilateral com halter. Variação de ângulo em relação à remada alta do dia de Pull.' },
+        { id: 'ex_upper_4', catalogId: 'cat_elevacao_lateral', name: 'Elevação lateral', type: 'strength', sets: 2, reps: '12-15', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Polia ou halteres. Frequência 2x/semana para deltoide lateral.' },
+        { id: 'ex_upper_5', catalogId: 'cat_triceps_corda', name: 'Tríceps corda', type: 'strength', sets: 2, reps: '10-15', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Finalização rápida de tríceps.' },
+        { id: 'ex_upper_6', catalogId: 'cat_rosca_direta', name: 'Rosca direta', type: 'strength', sets: 2, reps: '10-12', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Barra W ou polia. Finalização rápida de bíceps.' }
       ]
     },
     {
-      id: 'w_cardio_abs_2',
-      name: 'Cardio leve + abdômen',
+      id: 'w_lower',
+      name: 'Lower (Inferiores Completo)',
       days: [6],
-      notes: 'Recuperação ativa e core.',
+      notes: '10 séries válidas · Cardio sem impacto (máx. caminhada leve).',
       exercises: [
-        { id: 'ex_ca2_1', catalogId: 'cat_cardio_leve', name: 'Cardio leve', type: 'timed', sets: 1, reps: '20-30 min', durationUnit: 'min', rest: 60, notes: '' },
-        { id: 'ex_ca2_2', catalogId: 'cat_prancha_lateral', name: 'Prancha lateral', type: 'strength', sets: 3, reps: '12-15 por lado', durationUnit: 's', rest: 60, notes: '12-15 por lado (ou ajuste para tempo se preferir)' },
-        { id: 'ex_ca2_3', catalogId: 'cat_roda_abdominal', name: 'Roda abdominal', type: 'strength', sets: 3, reps: '10-15', durationUnit: 's', rest: 60, notes: '' },
-        { id: 'ex_ca2_4', catalogId: 'cat_prancha', name: 'Prancha', type: 'timed', sets: 2, reps: '45-60 s', durationUnit: 's', rest: 60, notes: '' }
+        { id: 'ex_lower_1', catalogId: 'cat_leg_press', name: 'Leg press', type: 'strength', sets: 2, reps: '8-12', durationUnit: 's', rest: 150, notes: 'RIR 1–2 · Leg Press 45° ou Hack Squat. Menor fadiga axial para fechar a semana.' },
+        { id: 'ex_lower_2', catalogId: 'cat_stiff', name: 'Stiff', type: 'strength', sets: 2, reps: '8-12', durationUnit: 's', rest: 150, notes: 'RIR 1–2 · Stiff / RDL (halteres ou barra). Segundo estímulo semanal para glúteos e posteriores.' },
+        { id: 'ex_lower_3', catalogId: 'cat_cadeira_extensora', name: 'Cadeira extensora', type: 'strength', sets: 2, reps: '12-15', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Isolamento seguro de quadríceps.' },
+        { id: 'ex_lower_4', catalogId: 'cat_cadeira_flexora', name: 'Cadeira flexora', type: 'strength', sets: 2, reps: '10-15', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Sentado. Isolamento de isquiotibiais em posição alongada.' },
+        { id: 'ex_lower_5', catalogId: 'cat_panturrilha_sentado', name: 'Panturrilha sentado', type: 'strength', sets: 2, reps: '12-15', durationUnit: 's', rest: 90, notes: 'RIR 0–1 · Sentado ou em pé. Controle excêntrico e pausa embaixo.' }
       ]
     }
   ];
@@ -134,11 +123,11 @@ export function createDefaultState() {
   const workouts = createDefaultWorkouts();
   return {
     version: 1,
-    activePlanId: 'plan_default_ul',
+    activePlanId: DEFAULT_PLAN_ID,
     plans: [
       {
-        id: 'plan_default_ul',
-        name: 'Upper/Lower 6x (Padrão)',
+        id: DEFAULT_PLAN_ID,
+        name: DEFAULT_PLAN_NAME,
         updatedAt: new Date().toISOString(),
         workouts
       }

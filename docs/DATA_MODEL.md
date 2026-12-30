@@ -7,7 +7,7 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
 ```json
 {
   "version": 1,
-  "activePlanId": "plan_default_ul",
+  "activePlanId": "plan_default_ppl_ul",
   "plans": [ /* Plan[] */ ],
   "exerciseLibrary": [ /* ExerciseLibraryItem[] */ ],
   "sessions": [ /* WorkoutSession[] */ ],
@@ -27,13 +27,13 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
 
 ### `Plan` (Ficha de treino)
 - `id` (`string`): identificador único.
-- `name` (`string`): nome amigável da ficha (ex.: `"Upper/Lower 6x (Padrão)"`).
+- `name` (`string`): nome amigável da ficha (ex.: `"PPL + Upper/Lower 5x (Padrão)"`).
 - `updatedAt` (`ISOString`): data da última alteração.
 - `workouts` (`Workout[]`): lista de treinos pertencentes à ficha.
 
 ### `Workout` (Treino)
 - `id` (`string`): identificador único.
-- `name` (`string`): nome do treino (ex.: `"Upper A (força)"`).
+- `name` (`string`): nome do treino (ex.: `"Push (Peito, Ombros e Tríceps)"`).
 - `days` (`number[]`): dias da semana associados (`0` = Domingo, `1` = Segunda ... `6` = Sábado).
 - `notes` (`string`): observações gerais do treino.
 - `exercises` (`ExerciseTemplate[]`): lista ordenada de exercícios.

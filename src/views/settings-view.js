@@ -1,5 +1,5 @@
 import { APP_DOMAIN, TABS } from '../core/constants.js';
-import { buildLibraryFromWorkouts, createDefaultWorkouts } from '../core/default-data.js';
+import { buildLibraryFromWorkouts, createDefaultWorkouts, DEFAULT_PLAN_NAME } from '../core/default-data.js';
 import { storage } from '../core/storage.js';
 import { store } from '../core/store.js';
 import { getModal } from '../components/modal-dialog.js';
@@ -291,7 +291,7 @@ export function mountSettingsView(container) {
       <div class="section-label"><span>Gerenciamento de dados</span></div>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <button type="button" class="btn btn-secondary btn-block" data-set-action="restore-default">
-          ↺ Adicionar ficha padrão Upper/Lower
+          ↺ Adicionar ficha padrão PPL + Upper/Lower
         </button>
         <button type="button" class="btn btn-danger btn-block" data-set-action="wipe">
           🗑 Apagar todos os dados
@@ -531,8 +531,8 @@ export function mountSettingsView(container) {
       }
     } else if (act === 'restore-default') {
       getModal().confirm({
-        title: 'Adicionar ficha padrão Upper/Lower?',
-        message: 'Será criada uma nova ficha com o plano Upper/Lower completo e ela ficará ativa. Suas fichas atuais e histórico serão mantidos.',
+        title: 'Adicionar ficha padrão PPL + Upper/Lower?',
+        message: 'Será criada uma nova ficha com o plano Push/Pull/Legs + Upper/Lower (5x Low Volume) completo e ela ficará ativa. Suas fichas atuais e histórico serão mantidos.',
         confirmText: 'Restaurar ficha padrão',
         onConfirm: () => {
           const workouts = createDefaultWorkouts().map((w) => ({
@@ -542,7 +542,7 @@ export function mountSettingsView(container) {
           }));
           const restored = {
             id: uid('plan'),
-            name: 'Upper/Lower 6x (Padrão)',
+            name: DEFAULT_PLAN_NAME,
             updatedAt: new Date().toISOString(),
             workouts
           };

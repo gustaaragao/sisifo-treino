@@ -13,10 +13,10 @@ import {
   serializeBackupJSON
 } from '../src/services/backup.js';
 
-function makeSession(id, dateISO, workoutName = 'Upper A (força)', weight = 60, reps = 8) {
+function makeSession(id, dateISO, workoutName = 'Push (Peito, Ombros e Tríceps)', weight = 60, reps = 8) {
   return {
     id,
-    workoutId: 'w_upper_a',
+    workoutId: 'w_push',
     workoutName,
     startedAt: dateISO,
     finishedAt: dateISO,

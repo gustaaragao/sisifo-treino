@@ -12,14 +12,20 @@ import {
   getLastExerciseHistory
 } from '../src/utils/workout-math.js';
 
-test('createDefaultState carrega plano Upper/Lower com 6 treinos (Seg-Sab) e biblioteca preenchida', () => {
+test('createDefaultState carrega plano PPL + Upper/Lower com 5 treinos (Seg-Qua, Sex-Sab), 56 séries e biblioteca preenchida', () => {
   const def = createDefaultState();
   assert.equal(def.plans.length, 1);
-  assert.equal(def.plans[0].workouts.length, 6);
+  assert.equal(def.plans[0].workouts.length, 5);
   const days = new Set(def.plans[0].workouts.flatMap((w) => w.days));
-  assert.deepEqual([...days].sort(), [1, 2, 3, 4, 5, 6]);
-  assert.ok(!days.has(0), 'Domingo deve ser descanso');
-  assert.ok(def.exerciseLibrary.length >= 25);
+  assert.deepEqual([...days].sort(), [1, 2, 3, 5, 6]);
+  assert.ok(!days.has(4), 'Quinta deve ser descanso de musculação');
+  assert.ok(!days.has(0), 'Domingo deve ser descanso ativo');
+  const totalSets = def.plans[0].workouts.reduce(
+    (sum, w) => sum + w.exercises.reduce((acc, ex) => acc + ex.sets, 0),
+    0
+  );
+  assert.equal(totalSets, 56);
+  assert.ok(def.exerciseLibrary.length >= 18);
 });
 
 test('convertWeight converte kg <-> lb com arredondamento em 0.5', () => {
@@ -77,7 +83,7 @@ test('computeWeeklySummary contabiliza sessões e volume da semana', () => {
     }
   ];
   const summary = computeWeeklySummary(sessions, def.plans[0].workouts, 'kg', 0, refDate);
-  assert.equal(summary.plannedCount, 6);
+  assert.equal(summary.plannedCount, 5);
   assert.equal(summary.doneCount, 1);
   assert.equal(summary.totalVolume, 800);
 });

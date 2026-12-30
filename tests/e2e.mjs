@@ -150,7 +150,7 @@ async function testDistPWA() {
         const definedAll = expected.every(n => Boolean(customElements.get(n)));
 
         // Fluxo de treino + guia visual + conclusão + PR + gráfico
-        document.querySelector("[data-home-action=start][data-id=w_upper_a]").click();
+        document.querySelector("[data-home-action=start][data-id=w_push]").click();
         document.querySelector("[data-action=exercise-info][data-ex='0']").click();
         const hasDemoSvg = Boolean(document.querySelector("app-modal app-exercise-demo svg"));
         const hasMuscleMapSvg = Boolean(document.querySelector("app-modal app-muscle-map svg"));
@@ -222,7 +222,7 @@ async function testOfflineStandaloneFile() {
     const res = await evalJS(`(() => {
       const isStandalone = Boolean(window.__SISIFO_TREINO_OFFLINE_BUNDLE__);
       const title = document.querySelector(".page-title")?.textContent;
-      document.querySelector("[data-home-action=start][data-id=w_upper_a]").click();
+      document.querySelector("[data-home-action=start][data-id=w_push]").click();
       const wInp = document.querySelector("input[data-set-field=weight][data-ex='0'][data-set='0']");
       wInp.value = "60"; wInp.dispatchEvent(new Event("input", { bubbles: true }));
       document.querySelector("[data-action=toggle-set][data-ex='0'][data-set='0']").click();
