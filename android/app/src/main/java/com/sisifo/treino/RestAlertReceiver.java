@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat;
 public class RestAlertReceiver extends BroadcastReceiver {
 
     public static final String CHANNEL_ALERT = "sisifo_rest_alert";
+    public static final String CHANNEL_SOUND = "sisifo_rest_sound";
     public static final String CHANNEL_VIBRATE = "sisifo_rest_vibrate";
     public static final String CHANNEL_SILENT = "sisifo_rest_silent";
     public static final int NOTIFICATION_ID = 4101;
@@ -44,18 +45,28 @@ public class RestAlertReceiver extends BroadcastReceiver {
                 "Descanso (som e vibração)",
                 NotificationManager.IMPORTANCE_HIGH
         );
-        alertChannel.setDescription("Avisa quando o cronômetro de descanso termina.");
+        alertChannel.setDescription("Avisa com som e vibração quando o descanso termina.");
         alertChannel.enableVibration(true);
         alertChannel.setVibrationPattern(VIBE_PATTERN);
         alertChannel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), audioAttrs);
         nm.createNotificationChannel(alertChannel);
+
+        NotificationChannel soundChannel = new NotificationChannel(
+                CHANNEL_SOUND,
+                "Descanso (apenas som)",
+                NotificationManager.IMPORTANCE_HIGH
+        );
+        soundChannel.setDescription("Avisa apenas com som quando o descanso termina.");
+        soundChannel.enableVibration(false);
+        soundChannel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), audioAttrs);
+        nm.createNotificationChannel(soundChannel);
 
         NotificationChannel vibeChannel = new NotificationChannel(
                 CHANNEL_VIBRATE,
                 "Descanso (apenas vibração)",
                 NotificationManager.IMPORTANCE_HIGH
         );
-        vibeChannel.setDescription("Avisa com vibração quando o descanso termina.");
+        vibeChannel.setDescription("Avisa apenas com vibração quando o descanso termina.");
         vibeChannel.enableVibration(true);
         vibeChannel.setVibrationPattern(VIBE_PATTERN);
         vibeChannel.setSound(null, null);
@@ -81,9 +92,14 @@ public class RestAlertReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        // Evita alerta duplo quando o usuário já está com o app aberto em primeiro plano
+        if (MainActivity.isForeground()) {
+            return;
+        }
+
         ensureChannels(context);
 
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
                 return;
@@ -97,7 +113,11 @@ public class RestAlertReceiver extends BroadcastReceiver {
         boolean sound = intent == null || intent.getBooleanExtra(EXTRA_SOUND, true);
         boolean vibrate = intent == null || intent.getBooleanExtra(EXTRA_VIBRATE, true);
 
-        String channelId = sound ? CHANNEL_ALERT : (vibrate ? CHANNEL_VIBRATE : CHANNEL_SILENT);
+        String channelId;
+        if (sound && vibrate) channelId = CHANNEL_ALERT;
+        else if (sound) channelId = CHANNEL_SOUND;
+        else if (vibrate) channelId = CHANNEL_VIBRATE;
+        else channelId = CHANNEL_SILENT;
 
         Intent openIntent = new Intent(context, MainActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -117,13 +137,12 @@ public class RestAlertReceiver extends BroadcastReceiver {
                 .setContentIntent(tapIntent);
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            int defaults = 0;
-            if (sound) defaults |= NotificationCompat.DEFAULT_SOUND;
+            if (sound) {
+                builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
+            }
             if (vibrate) {
-                defaults |= NotificationCompat.DEFAULT_VIBRATE;
                 builder.setVibrate(VIBE_PATTERN);
             }
-            builder.setDefaults(defaults);
         }
 
         try {

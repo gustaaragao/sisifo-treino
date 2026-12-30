@@ -282,7 +282,7 @@ export function mergeBackupState(currentState, incomingState, { createId = uid }
 
 function escapeCSVCell(raw, { protectFormula = false } = {}) {
   let str = raw === null || raw === undefined ? '' : String(raw);
-  if (protectFormula && /^[=+\-@\t\r]/.test(str)) {
+  if (protectFormula && /^\s*[=+\-@\t\r]/.test(str)) {
     str = `'${str}`;
   }
   if (/[",\r\n]/.test(str)) {
@@ -555,7 +555,7 @@ export function parseExternalCSV(rawText, { defaultUnit = 'kg', createId = uid }
       exName = get(['exercise name']);
       setType = mapExternalSetType(get(['set order']));
       const weightCol = headers.find((h) => h.startsWith('weight')) || 'weight';
-      unit = weightCol.includes('lb') ? 'lb' : defaultUnit;
+      unit = weightCol.includes('kg') ? 'kg' : (weightCol.includes('lb') ? 'lb' : defaultUnit);
       weight = Number(get([weightCol]).replace(',', '.')) || 0;
       reps = Math.floor(Number(get(['reps']).replace(',', '.')) || 0);
       duration = Number(get(['seconds']).replace(',', '.')) || 0;

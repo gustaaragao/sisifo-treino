@@ -19,6 +19,7 @@ import {
   estimateOneRepMax,
   evaluateSetPR,
   formatEffortLabel,
+  formatLastTimeSummary,
   generateWarmupSets,
   getLastExerciseHistory,
   parseRepsTargetRange,
@@ -365,4 +366,18 @@ test('computeBodyWeightTrend e computeRelativeStrength calculam média móvel 7d
   assert.equal(trend.latestAvg7d, 80.47);
   assert.equal(trend.delta30d, -2);
   assert.equal(computeRelativeStrength(120, 80), 1.5);
+});
+
+test('calculatePlatesPerSide limita flatPlates com valores gigantes e formatLastTimeSummary escapa HTML', () => {
+  const huge = calculatePlatesPerSide(1_000_000_000, { barWeight: 20, unit: 'kg' });
+  assert.ok(huge.flatPlates.length <= 24);
+
+  const xssHtml = formatLastTimeSummary({
+    session: { finishedAt: '2026-12-01T10:00:00.000Z' },
+    unit: 'kg',
+    exercise: { name: 'Teste', type: 'strength' },
+    completedSets: [{ weight: 50, reps: '<img src=x onerror=alert(1)>', completed: true }]
+  }, '<script>');
+  assert.ok(!xssHtml.includes('<script>'));
+  assert.ok(!xssHtml.includes('<img'));
 });

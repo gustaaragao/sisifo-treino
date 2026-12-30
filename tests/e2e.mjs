@@ -169,11 +169,16 @@ async function testDistPWA() {
         document.querySelector("[data-action=generate-warmup][data-ex='0']").click();
         const warmupCount = document.querySelectorAll(".set-row-warmup").length;
 
-        // Marca 1ª série válida (após os aquecimentos) e registra RIR
+        // Marca 1ª e 2ª séries válidas com RIRs diferentes para garantir ausência de vazamento de listener em <app-modal>
         const firstWorkingIdx = warmupCount;
+        const secondWorkingIdx = warmupCount + 1;
         document.querySelector(\`[data-action=pick-set-rir][data-ex='0'][data-set='\${firstWorkingIdx}']\`).click();
         document.querySelector("app-modal [data-pick-rir='1']").click();
-        const hasRirFilled = Boolean(document.querySelector(".effort-pill.filled"));
+        document.querySelector(\`[data-action=pick-set-rir][data-ex='0'][data-set='\${secondWorkingIdx}']\`).click();
+        document.querySelector("app-modal [data-pick-rir='3']").click();
+        const rir1Text = document.querySelector(\`[data-action=pick-set-rir][data-ex='0'][data-set='\${firstWorkingIdx}']\`)?.textContent?.trim();
+        const rir2Text = document.querySelector(\`[data-action=pick-set-rir][data-ex='0'][data-set='\${secondWorkingIdx}']\`)?.textContent?.trim();
+        const hasRirFilled = rir1Text === 'RIR 1' && rir2Text === 'RIR 3';
 
         document.querySelector(\`[data-action=toggle-set][data-ex='0'][data-set='\${firstWorkingIdx}']\`).click();
         document.querySelector("[data-action=finish-workout]").click();

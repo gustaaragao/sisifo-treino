@@ -84,4 +84,15 @@ test('RIR por série, notas fixadas por exercício e aplicação de sugestão de
 
   store.setExercisePinnedNote('Supino inclinado com halteres', 'Banco no furo 3 · pegada neutra');
   assert.equal(store.getExercisePinnedNote('supino inclinado com halteres'), 'Banco no furo 3 · pegada neutra');
+
+  // Trocar força -> tempo não herda repsTarget de força ("6-10")
+  const swappedTimed = replaceExerciseInActiveSession(0, {
+    name: 'Prancha',
+    type: 'timed',
+    durationUnit: 's',
+    defaultRest: 60
+  });
+  assert.equal(swappedTimed.type, 'timed');
+  assert.equal(swappedTimed.repsTarget, '30-60 s');
+  assert.equal(swappedTimed.sets[0].duration, 45);
 });

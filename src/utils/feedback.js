@@ -1,5 +1,15 @@
 let audioCtx = null;
 let wakeLockSentinel = null;
+let wakeLockDesired = false;
+let lastNativeKeepScreenOn = null;
+
+export function hasNativeRestAlert() {
+  try {
+    return typeof window !== 'undefined' && typeof window.SisifoAndroid?.scheduleRestAlert === 'function';
+  } catch {
+    return false;
+  }
+}
 
 export function playRestBeep() {
   try {
@@ -67,10 +77,13 @@ export function triggerHaptic(style = 'light') {
   return false;
 }
 
-export function setKeepScreenOn(enabled) {
+export function setKeepScreenOn(enabled, { force = false } = {}) {
   const on = Boolean(enabled);
+  wakeLockDesired = on;
   try {
     if (typeof window !== 'undefined' && typeof window.SisifoAndroid?.setKeepScreenOn === 'function') {
+      if (!force && lastNativeKeepScreenOn === on) return true;
+      lastNativeKeepScreenOn = on;
       window.SisifoAndroid.setKeepScreenOn(on);
       return true;
     }
@@ -82,15 +95,20 @@ export function setKeepScreenOn(enabled) {
       if (on && !wakeLockSentinel) {
         navigator.wakeLock.request('screen')
           .then((sentinel) => {
+            if (!wakeLockDesired) {
+              sentinel.release().catch(() => {});
+              return;
+            }
             wakeLockSentinel = sentinel;
             sentinel.addEventListener?.('release', () => {
-              wakeLockSentinel = null;
+              if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
             });
           })
           .catch(() => {});
       } else if (!on && wakeLockSentinel) {
-        wakeLockSentinel.release().catch(() => {});
+        const s = wakeLockSentinel;
         wakeLockSentinel = null;
+        s.release().catch(() => {});
       }
       return true;
     }

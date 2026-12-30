@@ -44,6 +44,12 @@ public class MainActivity extends Activity {
     private static final int REQ_POST_NOTIFICATIONS = 1003;
     private static final int REST_ALARM_REQ_CODE = 4101;
 
+    private static volatile boolean foreground = false;
+
+    static boolean isForeground() {
+        return foreground;
+    }
+
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingSaveContent;
@@ -121,10 +127,9 @@ public class MainActivity extends Activity {
                     intent.setType("*/*");
                     intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
                             "application/json",
-                            "text/csv",
-                            "text/comma-separated-values",
+                            "text/*",
                             "application/csv",
-                            "text/plain",
+                            "application/vnd.ms-excel",
                             "application/octet-stream"
                     });
                     startActivityForResult(intent, REQ_FILE_CHOOSER);
@@ -223,12 +228,21 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        foreground = true;
         RestAlertReceiver.cancelNotification(this);
     }
 
     @Override
+    protected void onPause() {
+        foreground = false;
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
+        foreground = false;
         if (webView != null) {
+            webView.removeJavascriptInterface("SisifoAndroid");
             webView.destroy();
             webView = null;
         }
@@ -236,17 +250,20 @@ public class MainActivity extends Activity {
     }
 
     private void requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < 33 || askedNotificationPermission) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || askedNotificationPermission) return;
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 == PackageManager.PERMISSION_GRANTED) {
             return;
         }
         askedNotificationPermission = true;
-        runOnUiThread(() -> ActivityCompat.requestPermissions(
-                MainActivity.this,
-                new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                REQ_POST_NOTIFICATIONS
-        ));
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            ActivityCompat.requestPermissions(
+                    MainActivity.this,
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    REQ_POST_NOTIFICATIONS
+            );
+        });
     }
 
     private PendingIntent buildRestAlertPendingIntent(String label, boolean sound, boolean vibrate) {
@@ -318,7 +335,14 @@ public class MainActivity extends Activity {
                 shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Backup Sísifo Treino");
                 shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-                runOnUiThread(() -> startActivity(Intent.createChooser(shareIntent, "Compartilhar backup")));
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    try {
+                        startActivity(Intent.createChooser(shareIntent, "Compartilhar backup"));
+                    } catch (Exception ignored) {
+                        Toast.makeText(MainActivity.this, "Nenhum app disponível para compartilhar.", Toast.LENGTH_SHORT).show();
+                    }
+                });
                 return true;
             } catch (Exception e) {
                 return false;
@@ -332,9 +356,10 @@ public class MainActivity extends Activity {
             final String safeMime = (mimeType != null && !mimeType.trim().isEmpty())
                     ? mimeType
                     : "application/json";
-            pendingSaveContent = content;
 
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                pendingSaveContent = content;
                 try {
                     Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -379,6 +404,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean setKeepScreenOn(final boolean enabled) {
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 if (enabled) {
                     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 } else {
@@ -420,8 +446,16 @@ public class MainActivity extends Activity {
             try {
                 AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
                 if (am != null) {
-                    PendingIntent pi = buildRestAlertPendingIntent("", false, false);
-                    am.cancel(pi);
+                    Intent intent = new Intent(MainActivity.this, RestAlertReceiver.class);
+                    int flags = PendingIntent.FLAG_NO_CREATE;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        flags |= PendingIntent.FLAG_IMMUTABLE;
+                    }
+                    PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, REST_ALARM_REQ_CODE, intent, flags);
+                    if (pi != null) {
+                        am.cancel(pi);
+                        pi.cancel();
+                    }
                 }
                 RestAlertReceiver.cancelNotification(MainActivity.this);
                 return true;

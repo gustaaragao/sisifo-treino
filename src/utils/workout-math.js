@@ -1,5 +1,6 @@
 import { KG_TO_LB } from '../core/constants.js';
 import {
+  esc,
   formatDateShort,
   formatExerciseDuration,
   formatNumber,
@@ -225,7 +226,9 @@ export function calculatePlatesPerSide(targetWeight, { barWeight = 20, unit = 'k
     const count = Math.floor(remainingSideCents / plateCents);
     if (count > 0) {
       platesPerSide.push({ weight: plate, count });
-      for (let i = 0; i < count; i++) flatPlates.push(plate);
+      const room = Math.max(0, 24 - flatPlates.length);
+      const toPush = Math.min(count, room);
+      for (let i = 0; i < toPush; i++) flatPlates.push(plate);
       remainingSideCents -= count * plateCents;
       achievedSideCents += count * plateCents;
     }
@@ -277,15 +280,17 @@ export function formatLastTimeSummary(history, displayUnit) {
     return 'Primeira vez registrando este exercício.';
   }
   const ex = history.exercise;
+  const safeUnit = esc(displayUnit);
   const parts = history.completedSets.map((st) => {
     if (ex.type === 'timed') {
-      return formatExerciseDuration(st.duration, ex.durationUnit);
+      return esc(formatExerciseDuration(st.duration, ex.durationUnit));
     }
     const w = convertWeight(st.weight, history.unit, displayUnit);
-    if (w > 0) return `${formatNumber(w)} ${displayUnit} × ${st.reps}`;
-    return `${st.reps} reps`;
+    const repsNum = Math.max(0, Math.floor(Number(st.reps) || 0));
+    if (w > 0) return `${esc(formatNumber(w))} ${safeUnit} × ${repsNum}`;
+    return `${repsNum} reps`;
   });
-  return `<strong>Última vez (${formatDateShort(history.session.finishedAt || history.session.startedAt)}):</strong> ${parts.join(', ')}`;
+  return `<strong>Última vez (${esc(formatDateShort(history.session.finishedAt || history.session.startedAt))}):</strong> ${parts.join(', ')}`;
 }
 
 export function getHistoricalRecords(sessions, exerciseName, displayUnit, excludeSessionId = null, formula = 'epley') {
@@ -638,7 +643,12 @@ export function computeWeeklyStreak(sessions, workouts = [], referenceDate = new
   if (allWeekKeys.length > 0) {
     const firstParts = allWeekKeys[0].split('-').map(Number);
     const cursor = new Date(firstParts[0], firstParts[1] - 1, firstParts[2], 12, 0, 0);
-    const endCursor = new Date(currentWeekBounds.start.getTime() + 12 * 3600 * 1000);
+    const endCursor = new Date(
+      currentWeekBounds.start.getFullYear(),
+      currentWeekBounds.start.getMonth(),
+      currentWeekBounds.start.getDate(),
+      23, 59, 59
+    );
     let run = 0;
     while (cursor <= endCursor) {
       const k = getMondayKey(cursor);
@@ -761,6 +771,7 @@ export function computePRBoard(sessions, { displayUnit = 'kg', formula = 'epley'
 export function compareWithPreviousSession(sessions, targetSession, displayUnit = 'kg') {
   if (!targetSession) return null;
   const targetTime = new Date(targetSession.finishedAt || targetSession.startedAt).getTime();
+  if (Number.isNaN(targetTime)) return null;
   const targetNameKey = (targetSession.workoutName || '').trim().toLowerCase();
 
   const previous = [...(sessions || [])]

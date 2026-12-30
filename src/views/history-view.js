@@ -899,11 +899,13 @@ export function mountHistoryView(container) {
         store.notify('ui');
         const nextInp = container.querySelector('#history-search-input');
         if (nextInp) {
+          nextInp.value = val;
           nextInp.focus();
           if (typeof selStart === 'number') {
-            nextInp.setSelectionRange(selStart, selStart);
+            try {
+              nextInp.setSelectionRange(selStart, selStart);
+            } catch {}
           }
-          nextInp.value = val;
         }
       }, 180);
     }

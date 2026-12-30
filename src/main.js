@@ -44,17 +44,17 @@ function renderActiveView() {
   currentCleanup = mountFn(container);
 }
 
-function syncScreenAwake() {
+function syncScreenAwake({ force = false } = {}) {
   const shouldKeepOn = Boolean(store.state.activeSession) && store.state.settings?.keepScreenOn !== false;
-  setKeepScreenOn(shouldKeepOn);
+  setKeepScreenOn(shouldKeepOn, { force });
 }
 
 async function bootstrap() {
   initPWA();
 
   store.subscribe(({ reason }) => {
-    syncScreenAwake();
     if (reason === 'meta') return; // atualização silenciosa (ex.: digitação em input)
+    syncScreenAwake();
     renderActiveView();
   });
 
@@ -62,7 +62,7 @@ async function bootstrap() {
     if (document.visibilityState === 'hidden') {
       storage.save(store.state);
     } else {
-      syncScreenAwake();
+      syncScreenAwake({ force: true });
     }
   });
 

@@ -70,8 +70,13 @@ export function openSessionEditModal(sessionId) {
         const dateVal = sheet.querySelector('#es-date').value;
         if (dateVal) {
           const oldDate = new Date(sess.finishedAt || sess.startedAt);
+          const validOld = !Number.isNaN(oldDate.getTime());
+          const hours = validOld ? oldDate.getHours() : 12;
+          const minsOld = validOld ? oldDate.getMinutes() : 0;
           const [y, m, d] = dateVal.split('-').map(Number);
-          sess.finishedAt = new Date(y, m - 1, d, oldDate.getHours(), oldDate.getMinutes(), 0).toISOString();
+          if (y && m && d) {
+            sess.finishedAt = new Date(y, m - 1, d, hours, minsOld, 0).toISOString();
+          }
         }
 
         const mins = Math.max(1, Number(sheet.querySelector('#es-dur').value) || 1);

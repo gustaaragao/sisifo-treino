@@ -2,6 +2,7 @@ import { REST_TIMER_STORAGE_KEY } from '../core/constants.js';
 import { store } from '../core/store.js';
 import {
   cancelNativeRestAlert,
+  hasNativeRestAlert,
   playRestBeep,
   scheduleNativeRestAlert,
   triggerVibration
@@ -122,7 +123,7 @@ export class RestTimerService {
   }
 
   stopTickerIfIdle() {
-    if (!this.snapshot.active && this.intervalId) {
+    if ((!this.snapshot.active || this.snapshot.paused || this.snapshot.finished) && this.intervalId) {
       clearInterval(this.intervalId);
       this.intervalId = null;
     }
@@ -220,20 +221,27 @@ export class RestTimerService {
     }
     this.saveToStorage();
     this.syncNativeAlert();
+    this.stopTickerIfIdle();
     this.emit();
   }
 
   tick() {
     if (!this.snapshot.active || this.snapshot.paused || this.snapshot.finished) return;
-    const rem = Math.ceil((this.snapshot.endTime - Date.now()) / 1000);
+    const now = Date.now();
+    const diffMs = this.snapshot.endTime - now;
+    const rem = Math.ceil(diffMs / 1000);
     if (rem <= 0) {
+      const expiredInBackground = hasNativeRestAlert() && Math.abs(diffMs) > 2000;
       this.snapshot = { ...this.snapshot, remainingSeconds: 0, finished: true };
       this.saveToStorage();
       cancelNativeRestAlert();
+      this.stopTickerIfIdle();
       this.emit();
-      const { soundEnabled, vibrationEnabled } = store.state.settings;
-      if (soundEnabled) playRestBeep();
-      if (vibrationEnabled) triggerVibration();
+      if (!expiredInBackground) {
+        const { soundEnabled, vibrationEnabled } = store.state.settings;
+        if (soundEnabled) playRestBeep();
+        if (vibrationEnabled) triggerVibration();
+      }
     } else if (rem !== this.snapshot.remainingSeconds) {
       this.snapshot = { ...this.snapshot, remainingSeconds: rem };
       this.emit();

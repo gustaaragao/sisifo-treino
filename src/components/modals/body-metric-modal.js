@@ -1,6 +1,7 @@
 import { store } from '../../core/store.js';
 import { esc, roundClean, toDateInputValue } from '../../utils/format.js';
 import { uid } from '../../utils/id.js';
+import { convertWeight } from '../../utils/workout-math.js';
 import { getModal } from '../modal-dialog.js';
 import { showToast } from '../toast-stack.js';
 
@@ -15,7 +16,9 @@ export function openBodyMetricModal(metricId = null) {
   const latest = list[0] || null;
 
   const initialDate = existing?.date || toDateInputValue(new Date().toISOString());
-  const initialWeight = existing?.weight ?? latest?.weight ?? '';
+  const initialWeight = existing
+    ? existing.weight
+    : (latest ? convertWeight(latest.weight, latest.unit || 'kg', unit) : '');
   const initialBodyFat = existing?.bodyFat ?? '';
   const initialWaist = existing?.waist ?? '';
   const initialChest = existing?.chest ?? '';

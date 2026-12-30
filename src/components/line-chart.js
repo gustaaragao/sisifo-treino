@@ -6,8 +6,9 @@ import { esc, formatNumber } from '../utils/format.js';
  * destaque de ponto selecionado, linha guia vertical e variação percentual no período.
  */
 export class LineChartElement extends HTMLElement {
-  connectedCallback() {
-    this.addEventListener('click', (e) => {
+  constructor() {
+    super();
+    this._boundClick = (e) => {
       const pt = e.target.closest('.chart-point');
       if (!pt) return;
       const tipEl = this.querySelector('.chart-tooltip');
@@ -21,7 +22,15 @@ export class LineChartElement extends HTMLElement {
         guide.setAttribute('x2', pt.dataset.cx);
         guide.setAttribute('opacity', '0.6');
       }
-    });
+    };
+  }
+
+  connectedCallback() {
+    this.addEventListener('click', this._boundClick);
+  }
+
+  disconnectedCallback() {
+    this.removeEventListener('click', this._boundClick);
   }
 
   set config({ title = '', points = [], color = '#d4d4d8', unit = 'kg', chartId = 'chart' }) {
@@ -64,7 +73,8 @@ export class LineChartElement extends HTMLElement {
       return '<div class="text-muted text-sm" style="padding:18px 0;text-align:center;">Sem dados suficientes ainda.</div>';
     }
 
-    const values = points.map((p) => p.value);
+    const safeColor = esc(color || '#d4d4d8');
+    const values = points.map((p) => Number(p.value) || 0);
     let minV = Math.min(...values);
     let maxV = Math.max(...values);
 
@@ -78,11 +88,12 @@ export class LineChartElement extends HTMLElement {
     }
 
     const coords = points.map((p, idx) => {
+      const val = Number(p.value) || 0;
       const x = points.length === 1
         ? padL + innerW / 2
         : padL + (idx / (points.length - 1)) * innerW;
-      const y = padT + innerH - ((p.value - minV) / (maxV - minV)) * innerH;
-      return { ...p, x, y };
+      const y = padT + innerH - ((val - minV) / (maxV - minV)) * innerH;
+      return { ...p, value: val, x, y };
     });
 
     const gridLines = [0, 0.5, 1].map((ratio) => {
@@ -103,7 +114,7 @@ export class LineChartElement extends HTMLElement {
       const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + innerH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + innerH).toFixed(1)} Z`;
       pathHtml = `
         <path d="${areaPath}" fill="url(#grad-${esc(id)})" />
-        <path d="${linePath}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="${linePath}" fill="none" stroke="${safeColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
       `;
     }
 
@@ -122,8 +133,8 @@ export class LineChartElement extends HTMLElement {
     const circles = coords.map((c) => `
       <g class="chart-point ${c.isPR ? 'is-pr' : ''}" data-cx="${c.x.toFixed(1)}" data-tip="${esc(`${c.fullDate}: ${formatNumber(c.value, 1)} ${unit}${c.isPR ? ' 🏆' : ''}`)}" style="cursor:pointer;">
         <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="16" fill="transparent" />
-        <circle class="chart-dot-halo" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="9" fill="none" stroke="${color}" stroke-width="1.5" opacity="0" />
-        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${c.isPR ? '6' : '5'}" fill="${c.isPR ? color : '#0a0a0b'}" stroke="${color}" stroke-width="3" />
+        <circle class="chart-dot-halo" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="9" fill="none" stroke="${safeColor}" stroke-width="1.5" opacity="0" />
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${c.isPR ? '6' : '5'}" fill="${c.isPR ? safeColor : '#0a0a0b'}" stroke="${safeColor}" stroke-width="3" />
       </g>
     `).join('');
 
@@ -131,8 +142,8 @@ export class LineChartElement extends HTMLElement {
       <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de evolução">
         <defs>
           <linearGradient id="grad-${esc(id)}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${color}" stop-opacity="0.32" />
-            <stop offset="100%" stop-color="${color}" stop-opacity="0.01" />
+            <stop offset="0%" stop-color="${safeColor}" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="${safeColor}" stop-opacity="0.01" />
           </linearGradient>
         </defs>
         ${gridLines}

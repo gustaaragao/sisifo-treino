@@ -167,10 +167,11 @@ export function replaceExerciseInActiveSession(exIdx, item) {
   if (!sess || !existing || !item?.name) return null;
 
   const workingCount = Math.max(1, existing.sets.filter((s) => !isWarmupSet(s)).length);
+  const sameType = (item.type === 'timed') === (existing.type === 'timed');
   const replacement = createSessionExerciseFromTemplate({
     ...item,
     sets: workingCount,
-    reps: item.reps || existing.repsTarget,
+    reps: item.reps || (sameType ? existing.repsTarget : ''),
     rest: item.rest ?? item.defaultRest ?? existing.rest
   }, {
     sessions: store.state.sessions,
@@ -221,7 +222,7 @@ export function applyWeightToExerciseSets(exIdx, weight, { applyAll = false } = 
   for (const st of ex.sets) {
     if (st.completed || isWarmupSet(st)) continue;
     st.weight = cleanWeight;
-    const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id);
+    const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id, store.state.settings.oneRepMaxFormula || 'epley');
     Object.assign(st, pr);
     updated += 1;
     if (!applyAll) break;
@@ -352,7 +353,7 @@ export function setExerciseSetType(exIdx, setIdx, nextType) {
 
   st.setType = normalizeSetType(nextType);
   if (st.setType === 'warmup') st.rir = null;
-  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id);
+  const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id, store.state.settings.oneRepMaxFormula || 'epley');
   Object.assign(st, pr);
   store.persist({ render: true });
   return st.setType;
@@ -383,7 +384,7 @@ export function applyProgressionSuggestion(exIdx, { weight, reps } = {}) {
     if (reps !== undefined && reps !== null && Number(reps) > 0) {
       st.reps = Math.max(1, Math.floor(Number(reps)));
     }
-    const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id);
+    const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id, store.state.settings.oneRepMaxFormula || 'epley');
     Object.assign(st, pr);
     updated += 1;
   }

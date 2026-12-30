@@ -61,7 +61,7 @@ export function openPlateCalculatorModal({
       <label for="plate-target-weight">Carga total desejada (${esc(unit)})</label>
       <div class="stepper">
         <button type="button" class="stepper-btn" id="plate-dec" aria-label="Diminuir carga">−</button>
-        <input id="plate-target-weight" type="number" inputmode="decimal" step="any" min="0" class="stepper-input" value="${esc(targetWeight)}" />
+        <input id="plate-target-weight" type="number" inputmode="decimal" step="any" min="0" max="2000" class="stepper-input" value="${esc(targetWeight)}" />
         <button type="button" class="stepper-btn" id="plate-inc" aria-label="Aumentar carga">+</button>
       </div>
     </div>
@@ -145,7 +145,7 @@ export function openPlateCalculatorModal({
       };
 
       inp.addEventListener('input', () => {
-        targetWeight = Math.max(0, Number(inp.value) || 0);
+        targetWeight = Math.min(2000, Math.max(0, Number(inp.value) || 0));
         renderCalc();
       });
 
