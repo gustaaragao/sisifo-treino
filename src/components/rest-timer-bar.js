@@ -10,11 +10,11 @@ export class RestTimerBarElement extends HTMLElement {
     this.innerHTML = `
       <aside class="rest-bar" aria-label="Cronômetro de descanso">
         <div class="rest-bar-top">
-          <div>
-            <div class="rest-bar-label text-xs text-muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;">Descanso</div>
+          <div class="rest-bar-info">
+            <div class="rest-bar-label">Descanso</div>
             <div class="rest-time tabular">01:30</div>
           </div>
-          <div style="display:flex;gap:6px;align-items:center;">
+          <div class="rest-bar-actions">
             <button type="button" class="btn btn-secondary btn-sm" data-rest-action="sub15" aria-label="Reduzir 15 segundos">-15s</button>
             <button type="button" class="btn btn-secondary btn-sm" data-rest-action="add15" aria-label="Adicionar 15 segundos">+15s</button>
             <button type="button" class="btn btn-secondary btn-sm rest-toggle-btn" data-rest-action="toggle" aria-label="Pausar ou retomar descanso">Pausar</button>

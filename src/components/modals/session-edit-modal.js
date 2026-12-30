@@ -41,15 +41,17 @@ export function openSessionEditModal(sessionId) {
         <div class="card" style="background:var(--bg-surface);padding:10px;margin-bottom:10px;">
           <div style="font-weight:700;margin-bottom:8px;">${esc(ex.name)}</div>
           ${(ex.sets || []).map((st, setIdx) => `
-            <div style="display:grid;grid-template-columns:36px 1fr ${ex.type === 'timed' ? '' : '1fr '}44px;gap:6px;align-items:center;margin-bottom:6px;">
+            <div class="session-edit-set-row ${ex.type === 'timed' ? 'is-timed' : ''}">
               <span class="text-xs text-muted">#${setIdx + 1}</span>
               ${ex.type === 'timed' ? `
-                <input type="number" inputmode="decimal" step="any" min="0" class="input tabular" style="min-height:44px;" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="duration" value="${esc(st.duration)}" aria-label="Duração" />
+                <input type="number" inputmode="decimal" step="any" min="0" class="input tabular" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="duration" value="${esc(st.duration)}" aria-label="Duração" />
               ` : `
-                <input type="number" inputmode="decimal" step="any" min="0" class="input tabular" style="min-height:44px;" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="weight" value="${esc(st.weight)}" aria-label="Carga" />
-                <input type="number" inputmode="numeric" min="0" class="input tabular" style="min-height:44px;" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="reps" value="${esc(st.reps)}" aria-label="Repetições" />
+                <input type="number" inputmode="decimal" step="any" min="0" class="input tabular" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="weight" value="${esc(st.weight)}" aria-label="Carga" />
+                <input type="number" inputmode="numeric" min="0" class="input tabular" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="reps" value="${esc(st.reps)}" aria-label="Repetições" />
               `}
-              <input type="checkbox" style="width:24px;height:24px;justify-self:center;accent-color:var(--primary);" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="completed" ${st.completed ? 'checked' : ''} aria-label="Concluída" />
+              <label class="session-edit-check-label" aria-label="Marcar série ${setIdx + 1} como concluída">
+                <input type="checkbox" data-es-ex="${exIdx}" data-es-set="${setIdx}" data-es-field="completed" ${st.completed ? 'checked' : ''} aria-label="Concluída" />
+              </label>
             </div>
           `).join('')}
         </div>

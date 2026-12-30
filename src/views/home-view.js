@@ -78,7 +78,7 @@ export function mountHomeView(container) {
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
           ${(primary.exercises || []).slice(0, 5).map((ex) => `
-            <span class="badge">${esc(ex.name)} <span style="color:var(--text-subtle);">${ex.sets}×${esc(ex.reps)}</span></span>
+            <span class="badge"><span class="badge-text">${esc(ex.name)}</span><span class="badge-meta">${ex.sets}×${esc(ex.reps)}</span></span>
           `).join('')}
           ${(primary.exercises || []).length > 5 ? `<span class="badge">+${primary.exercises.length - 5} mais</span>` : ''}
         </div>

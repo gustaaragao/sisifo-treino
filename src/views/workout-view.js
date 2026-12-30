@@ -551,20 +551,20 @@ export function mountWorkoutView(container) {
   container.innerHTML = `
     <div class="active-header-bar">
       <div class="active-header-top">
-        <div style="min-width:0;">
-          <h1 class="page-title" style="font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(sess.workoutName)}</h1>
-          <div class="active-metrics mt-2" style="margin-top:4px;">
-            <span class="badge tabular"><span id="active-session-clock">${esc(formatClock(elapsed))}</span></span>
-            <span class="badge tabular" id="active-sets-badge">${stats.completedSets}/${stats.totalSets} séries</span>
-            <span class="badge badge-primary tabular" id="active-vol-badge">${esc(formatVolume(stats.totalVolume, sess.unit))}</span>
-          </div>
+        <div class="active-header-title-wrap">
+          <h1 class="page-title active-header-title">${esc(sess.workoutName)}</h1>
         </div>
-        <div style="display:flex;gap:6px;flex-shrink:0;">
+        <div class="active-header-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-action="discard-workout" aria-label="Descartar treino" title="Descartar treino">Descartar</button>
           <button type="button" class="btn btn-primary btn-sm" data-action="finish-workout">Finalizar</button>
         </div>
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <div class="active-metrics">
+        <span class="badge tabular"><span id="active-session-clock">${esc(formatClock(elapsed))}</span></span>
+        <span class="badge tabular" id="active-sets-badge">${stats.completedSets}/${stats.totalSets} séries</span>
+        <span class="badge badge-primary tabular" id="active-vol-badge">${esc(formatVolume(stats.totalVolume, sess.unit))}</span>
+      </div>
+      <div class="active-header-sub">
         <span class="text-xs text-muted">Toque no exercício para abrir as séries</span>
         <button type="button" class="step-toggle-chip" data-action="quick-toggle-step" aria-label="Alternar incremento de carga">
           Passo carga: ±${formatNumber(step, 1)} ${esc(sess.unit)} ⇄

@@ -16,7 +16,7 @@ export class UpdateBannerElement extends HTMLElement {
           <strong id="ub-title">Nova versão disponível</strong>
           <span class="text-xs text-muted">Seus treinos e histórico serão mantidos.</span>
         </div>
-        <div style="display:flex;gap:6px;flex-shrink:0;">
+        <div class="update-banner-actions">
           <button type="button" class="btn btn-primary btn-sm" id="ub-apply-btn" data-update-action="apply">Atualizar</button>
           <button type="button" class="btn-icon" id="ub-dismiss-btn" data-update-action="dismiss" aria-label="Dispensar aviso">✕</button>
         </div>
