@@ -2,6 +2,17 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v1.5.1 (2026-12-30)
+
+> Alterações desde `v1.5.0`.
+
+### 🐛 Correções
+- **qa:** preservar timestamp ao editar sessão e mapear músculos compostos no swap (`767c984`)
+
+### ⚡ Melhorias e Visual
+- **ui:** remover emojis da aplicação e simplificar README (`f0ec1fa`)
+- **settings:** enxugar tela de configurações com seções expansíveis (`b30e2c3`)
+
 ## v1.5.0 (2026-12-30)
 
 > Alterações desde `v1.4.0`.
