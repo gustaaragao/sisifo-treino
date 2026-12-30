@@ -6,7 +6,7 @@ import {
 import { createDefaultState } from '@/core/default-data';
 import { runLegacyWebViewMigrationIfNeeded } from '@/core/legacy-migration';
 import { setStorageAdapter, storage } from '@/core/storage';
-import { normalizeState } from '@/core/store';
+import { normalizeState, store } from '@/core/store';
 
 function createMemoryAdapter() {
   const map = new Map<string, string>();
@@ -196,5 +196,21 @@ test('JSON explícito sem estado (instalação limpa) grava flag definitiva e li
   expect(res.migrated).toBe(false);
   expect(res.source).toBe('none');
   expect(await storage.getRawItem(LEGACY_MIGRATION_FLAG_KEY)).toBe('1');
+  expect(await storage.getRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY)).toBeNull();
+});
+
+test('persist em background ou onboarding preserva flag pendente, mutação real remove', async () => {
+  await storage.setRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY, '1');
+
+  store.persist({ render: false, reason: 'background' });
+  await Promise.resolve();
+  expect(await storage.getRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY)).toBe('1');
+
+  store.persist({ render: true, reason: 'onboarding' });
+  await Promise.resolve();
+  expect(await storage.getRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY)).toBe('1');
+
+  store.persist({ render: true });
+  await Promise.resolve();
   expect(await storage.getRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY)).toBeNull();
 });

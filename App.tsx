@@ -71,7 +71,7 @@ export default function App(): React.JSX.Element {
     const handleAppStateChange = (nextState: AppStateStatus): void => {
       if (nextState === 'background' || nextState === 'inactive') {
         if (store.initialized) {
-          store.persist({ render: false });
+          store.persist({ render: false, reason: 'background' });
         }
       }
     };

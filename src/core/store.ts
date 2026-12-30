@@ -200,7 +200,9 @@ class AppStore {
   }
 
   persist({ render = true, reason = 'state' }: { render?: boolean; reason?: string } = {}): void {
-    void storage.removeRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY);
+    if (reason !== 'background' && reason !== 'onboarding') {
+      void storage.removeRawItem(LEGACY_MIGRATION_PENDING_DEFAULT_KEY);
+    }
     void storage.save(this.state);
     if (render) this.notify(reason);
     else this.notify('meta');

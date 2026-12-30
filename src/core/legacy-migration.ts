@@ -48,7 +48,8 @@ export async function runLegacyWebViewMigrationIfNeeded(
   const hasExistingPlans = Boolean(existingV2 && Array.isArray(existingV2.plans) && existingV2.plans.length > 0);
   const hasRealUserData = Boolean(
     existingV2 &&
-      ((Array.isArray(existingV2.sessions) && existingV2.sessions.length > 0) ||
+      (Boolean(existingV2.activeSession) ||
+        (Array.isArray(existingV2.sessions) && existingV2.sessions.length > 0) ||
         (Array.isArray(existingV2.bodyMetrics) && existingV2.bodyMetrics.length > 0))
   );
   if ((hasExistingPlans && !pendingAfterError) || hasRealUserData) {

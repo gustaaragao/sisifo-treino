@@ -126,7 +126,7 @@ function completeOnboarding(): void {
   active = false;
   stepIndex = 0;
   store.state.settings.onboardingCompleted = true;
-  store.persist({ render: true });
+  store.persist({ render: true, reason: 'onboarding' });
   notify();
 }
 
