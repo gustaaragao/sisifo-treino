@@ -23,6 +23,7 @@ import {
   parseExternalCSV,
   shareBackupJSON
 } from '../services/backup.js';
+import { startOnboardingTour } from '../services/onboarding-tour.js';
 import { restTimer } from '../services/rest-timer.js';
 import { clearStopwatches } from '../services/workout-session.js';
 import { playRestBeep, triggerVibration } from '../utils/feedback.js';
@@ -118,6 +119,9 @@ function renderAppInfoSummary(pwa) {
         Sobre o APK Android
       </button>
     </div>
+    <button type="button" class="btn btn-ghost btn-sm btn-block mt-2" data-set-action="start-tour">
+      Tour guiado (Primeiros passos)
+    </button>
   `;
 }
 
@@ -554,6 +558,8 @@ export function mountSettingsView(container) {
       }
     } else if (act === 'apk-info') {
       openApkGuideModal();
+    } else if (act === 'start-tour') {
+      startOnboardingTour();
     } else if (act === 'restore-default') {
       getModal().confirm({
         title: 'Adicionar ficha padrão PPL + Upper/Lower?',

@@ -157,6 +157,7 @@ ${combinedCss}
 
   <app-rest-timer></app-rest-timer>
   <app-bottom-nav></app-bottom-nav>
+  <app-onboarding-tour></app-onboarding-tour>
   <app-modal></app-modal>
 
   <script>

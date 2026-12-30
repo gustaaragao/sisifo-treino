@@ -43,22 +43,31 @@ export function normalizeState(raw) {
     }
   }
 
+  const rawSettings = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+  const sessions = Array.isArray(raw.sessions) ? raw.sessions : [];
+  const mergedSettings = {
+    ...def.settings,
+    ...rawSettings
+  };
+  if (rawSettings.onboardingCompleted === undefined) {
+    mergedSettings.onboardingCompleted = sessions.length > 0;
+  } else {
+    mergedSettings.onboardingCompleted = Boolean(rawSettings.onboardingCompleted);
+  }
+
   const merged = {
     version: STATE_SCHEMA_VERSION,
     activePlanId,
     plans,
     exerciseLibrary: Array.isArray(raw.exerciseLibrary) ? raw.exerciseLibrary : [],
-    sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
+    sessions,
     bodyMetrics: Array.isArray(raw.bodyMetrics)
       ? raw.bodyMetrics
         .filter((m) => m && typeof m === 'object' && m.date)
         .sort((a, b) => String(b.date).localeCompare(String(a.date)))
       : [],
     activeSession: raw.activeSession || null,
-    settings: {
-      ...def.settings,
-      ...(raw.settings || {})
-    }
+    settings: mergedSettings
   };
 
   if (!merged.plans.some((p) => p.id === merged.activePlanId)) {

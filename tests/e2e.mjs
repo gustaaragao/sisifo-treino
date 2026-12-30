@@ -143,7 +143,7 @@ async function testDistPWA() {
     await runChromeSession(`http://127.0.0.1:${port}/`, async (evalJS) => {
       const res = await evalJS(`(async () => {
         const expected = [
-          "app-bottom-nav", "app-rest-timer", "app-toast-stack",
+          "app-bottom-nav", "app-rest-timer", "app-toast-stack", "app-onboarding-tour",
           "app-modal", "app-update-banner", "app-week-strip", "app-month-calendar",
           "app-line-chart", "app-muscle-map", "app-exercise-demo"
         ];
@@ -159,6 +159,30 @@ async function testDistPWA() {
           }
           throw new Error("Timeout aguardando seletor: " + sel);
         };
+
+        // Getting Started interativo: banner não-bloqueante na Home + passeio real pelos 7 passos
+        const hasOnboardingBannerInitial = Boolean(await waitFor("[data-onboarding-banner]"));
+        document.querySelector("[data-home-action=start-tour]").click();
+        const tourTabsVisited = [];
+        for (let i = 0; i < 7; i++) {
+          const root = await waitFor("app-onboarding-tour .onboarding-tour-root");
+          tourTabsVisited.push(root.getAttribute("data-tour-tab"));
+          if (i < 6) {
+            document.querySelector("app-onboarding-tour [data-tour-action=next]").click();
+            await new Promise(r => setTimeout(r, 80));
+          }
+        }
+        // Passo final: interação com unidade e passo de carga (retorna para kg / 2.5 após validar lb / 5)
+        document.querySelector("app-onboarding-tour [data-tour-action=unit][data-val=lb]").click();
+        const switchedToLb = document.querySelector("app-onboarding-tour [data-tour-action=unit][data-val=lb]")?.classList.contains("active");
+        document.querySelector("app-onboarding-tour [data-tour-action=step][data-val='5']").click();
+        const switchedStepTo5 = document.querySelector("app-onboarding-tour [data-tour-action=step][data-val='5']")?.classList.contains("active");
+        document.querySelector("app-onboarding-tour [data-tour-action=unit][data-val=kg]").click();
+        document.querySelector("app-onboarding-tour [data-tour-action=step][data-val='2.5']").click();
+        document.querySelector("app-onboarding-tour [data-tour-action=finish]").click();
+        await new Promise(r => setTimeout(r, 80));
+        const bannerRemovedAfterFinish = !document.querySelector("[data-onboarding-banner]");
+        const tourClosedAfterFinish = !document.querySelector("app-onboarding-tour .onboarding-tour-root");
 
         // Fluxo de treino + guia visual + calculadora de anilhas + aquecimento + RIR + nota fixa + conclusão
         (await waitFor("[data-home-action=start][data-id=w_push]")).click();
@@ -225,9 +249,19 @@ async function testDistPWA() {
         const hasShareBackupBtn = Boolean(document.querySelector("[data-set-action=share-backup]"));
         const hasCsvImportBtn = Boolean(document.querySelector("[data-set-action=import-csv]"));
         const hasApkInfoBtn = Boolean(document.querySelector("[data-set-action=apk-info]"));
+        const hasSettingsTourBtn = Boolean(document.querySelector("[data-set-action=start-tour]"));
+
+        // Reabertura do tour guiado a partir de Ajustes
+        document.querySelector("[data-set-action=start-tour]").click();
+        const reopenedTourActive = Boolean(await waitFor("app-onboarding-tour .onboarding-tour-root"));
+        document.querySelector("app-onboarding-tour [data-tour-action=skip]").click();
+        const skippedReopenedTour = !document.querySelector("app-onboarding-tour .onboarding-tour-root");
 
         return {
-          definedAll, hasDemoSvg, hasMuscleMapSvg, keptFocus, hasPlateDiagram,
+          definedAll, hasOnboardingBannerInitial, tourTabsVisited, switchedToLb, switchedStepTo5,
+          bannerRemovedAfterFinish, tourClosedAfterFinish, hasSettingsTourBtn,
+          reopenedTourActive, skippedReopenedTour,
+          hasDemoSvg, hasMuscleMapSvg, keptFocus, hasPlateDiagram,
           warmupCount, hasRirFilled, hasMonthCal, hasHeatmap, prBoardCount,
           hasBodyChart, catalogItemsCount,
           swRegistered: Boolean(swReg), offlineHref, versionBadge,
@@ -236,8 +270,18 @@ async function testDistPWA() {
       })()`);
 
       console.log('E2E [dist/ web]:', JSON.stringify(res));
+      const expectedTourTabs = ['home', 'home', 'workout', 'plans', 'history', 'settings', 'home'];
       if (
         !res.definedAll ||
+        !res.hasOnboardingBannerInitial ||
+        JSON.stringify(res.tourTabsVisited) !== JSON.stringify(expectedTourTabs) ||
+        !res.switchedToLb ||
+        !res.switchedStepTo5 ||
+        !res.bannerRemovedAfterFinish ||
+        !res.tourClosedAfterFinish ||
+        !res.hasSettingsTourBtn ||
+        !res.reopenedTourActive ||
+        !res.skippedReopenedTour ||
         !res.hasDemoSvg ||
         !res.hasMuscleMapSvg ||
         !res.keptFocus ||

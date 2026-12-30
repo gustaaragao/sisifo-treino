@@ -2,6 +2,7 @@ import { DAY_NAMES_FULL, DAY_NAMES_SHORT, TABS } from '../core/constants.js';
 import { store } from '../core/store.js';
 import { getModal } from '../components/modal-dialog.js';
 import { showToast } from '../components/toast-stack.js';
+import { startOnboardingTour, skipOnboardingTour } from '../services/onboarding-tour.js';
 import { startEmptySession, startSessionNow } from '../services/workout-session.js';
 import { esc, formatClock, formatDateFull, formatVolume } from '../utils/format.js';
 import { computeSessionStats, computeWeeklyStreak, computeWeeklySummary } from '../utils/workout-math.js';
@@ -40,6 +41,26 @@ export function mountHomeView(container) {
   const { activeSession, sessions, settings } = store.state;
   const weekSummary = computeWeeklySummary(sessions, workouts, settings.unit, 0);
   const streak = computeWeeklyStreak(sessions, workouts, today);
+
+  let onboardingBannerHtml = '';
+  if (!settings.onboardingCompleted && !activeSession) {
+    onboardingBannerHtml = `
+      <section class="card onboarding-banner" data-onboarding-banner aria-label="Primeiros passos no aplicativo">
+        <div class="section-label">
+          <span>Primeiros passos</span>
+          <span class="badge">Tour interativo</span>
+        </div>
+        <h2 class="onboarding-banner-title">Conheça o Sísifo Treino em 1 minuto</h2>
+        <p class="text-muted text-sm onboarding-banner-desc">
+          Faça um passeio rápido pelas telas de treino, catálogo visual, evolução e backup local antes de começar.
+        </p>
+        <div class="onboarding-banner-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-home-action="start-tour">Fazer tour guiado</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-home-action="dismiss-tour">Dispensar</button>
+        </div>
+      </section>
+    `;
+  }
 
   let activeBannerHtml = '';
   if (activeSession) {
@@ -161,6 +182,7 @@ export function mountHomeView(container) {
       </div>
     </header>
 
+    ${onboardingBannerHtml}
     ${activeBannerHtml}
     ${todayCardHtml}
 
@@ -235,6 +257,8 @@ export function mountHomeView(container) {
       }
     } else if (act === 'resume') store.setUI({ tab: TABS.WORKOUT });
     else if (act === 'go-plans') store.setUI({ tab: TABS.PLANS });
+    else if (act === 'start-tour') startOnboardingTour();
+    else if (act === 'dismiss-tour') skipOnboardingTour();
   };
 
   container.addEventListener('click', onClick);
