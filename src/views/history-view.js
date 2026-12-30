@@ -128,7 +128,7 @@ function renderSessionsSubView(container) {
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
           <button type="button" class="btn-icon" data-hist-action="week-shift" data-delta="-1" aria-label="Semana anterior">←</button>
-          <div style="text-align:center;">
+          <div style="text-align:center;min-width:0;flex:1;">
             <div style="font-weight:800;font-size:0.95rem;">${store.ui.weekOffset === 0 ? 'Semana atual' : 'Resumo semanal'}</div>
             <div class="text-xs text-muted">${esc(rangeLabel)}</div>
           </div>
@@ -154,7 +154,7 @@ function renderSessionsSubView(container) {
       <section class="card">
         <div class="section-label">
           <span>Calendário mensal</span>
-          ${dateFilter ? `<button type="button" class="btn btn-ghost btn-sm" data-hist-action="clear-date" style="min-height:36px;padding:4px 8px;">✕ ${esc(dateFilter)}</button>` : '<span class="text-xs text-muted">Toque em um dia para filtrar</span>'}
+          ${dateFilter ? `<button type="button" class="btn btn-ghost btn-sm" data-hist-action="clear-date">✕ ${esc(dateFilter)}</button>` : '<span class="text-xs text-muted">Toque em um dia para filtrar</span>'}
         </div>
         <app-month-calendar id="history-month-cal"></app-month-calendar>
       </section>
@@ -364,7 +364,7 @@ function renderProgressSubView(container) {
           <span>${points.length} sessão(ões)</span>
         </div>
         ${points.length === 0 ? '<div class="text-sm text-muted">Nenhuma sessão dentro da janela selecionada.</div>' : [...points].reverse().map((p) => `
-          <div class="workout-list-item">
+          <div class="workout-list-item progress-history-item">
             <div class="workout-list-info">
               <div class="workout-list-title">${esc(p.fullDate)}${p.isPR ? ' · PR' : ''}</div>
               <div class="workout-list-meta">${esc(p.setsText)}</div>
@@ -607,12 +607,12 @@ function renderRecordsSubView() {
             const rmEntries = Object.entries(rec.repMaxes || {});
             return `
               <div class="pr-board-item">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
-                  <div style="min-width:0;">
+                <div class="pr-board-item-top">
+                  <div class="pr-board-item-info">
                     <div style="font-weight:800;font-size:0.96rem;">${esc(rec.name)}</div>
                     <div class="text-xs text-muted">${rec.primaryMuscle ? `${esc(getMuscleLabel(rec.primaryMuscle))} · ` : ''}${rec.sessionsCount} sessão(ões)</div>
                   </div>
-                  <button type="button" class="btn btn-secondary btn-sm" data-hist-action="jump-progress" data-name="${esc(rec.name)}">
+                  <button type="button" class="btn btn-secondary btn-sm" style="flex-shrink:0;" data-hist-action="jump-progress" data-name="${esc(rec.name)}">
                     Ver gráfico
                   </button>
                 </div>
@@ -720,12 +720,12 @@ function renderBodySubView(container) {
             ].filter(Boolean);
             return `
               <div class="workout-list-item" style="flex-direction:column;align-items:stretch;">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                  <div>
+                <div class="body-metric-row-top">
+                  <div class="body-metric-row-info">
                     <div class="workout-list-title tabular">${formatNumber(wDisp, 1)} ${esc(unit)}</div>
                     <div class="workout-list-meta">${esc(m.date)}${m.notes ? ` · ${esc(m.notes)}` : ''}</div>
                   </div>
-                  <div style="display:flex;gap:6px;">
+                  <div class="body-metric-row-actions">
                     <button type="button" class="btn btn-secondary btn-sm" data-hist-action="edit-body-metric" data-id="${esc(m.id)}">Editar</button>
                     <button type="button" class="btn btn-danger btn-sm" data-hist-action="delete-body-metric" data-id="${esc(m.id)}">Excluir</button>
                   </div>

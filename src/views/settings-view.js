@@ -141,7 +141,7 @@ export function mountSettingsView(container) {
     <section class="card">
       <div class="section-label"><span>Preferências de treino</span></div>
 
-      <div class="grid-2">
+      <div class="grid-2 settings-pref-grid">
         <div class="field">
           <label>Unidade</label>
           <div class="segmented" style="margin-bottom:0;">
@@ -159,7 +159,7 @@ export function mountSettingsView(container) {
         </div>
       </div>
 
-      <div class="grid-2">
+      <div class="grid-2 settings-pref-grid">
         <div class="field">
           <label>Esforço</label>
           <div class="segmented" style="margin-bottom:0;">
@@ -179,39 +179,41 @@ export function mountSettingsView(container) {
 
       <div class="field">
         <label for="default-rest-input">Descanso padrão (segundos)</label>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div class="rest-default-row">
           <input id="default-rest-input" type="number" inputmode="numeric" min="10" max="600" class="input tabular" value="${esc(s.defaultRest)}" />
-          <button type="button" class="btn btn-secondary btn-sm" data-set-action="preset-rest" data-val="60">60s</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-set-action="preset-rest" data-val="90">90s</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-set-action="preset-rest" data-val="120">120s</button>
+          <div class="rest-default-presets">
+            <button type="button" class="btn btn-secondary btn-sm" data-set-action="preset-rest" data-val="60">60s</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-set-action="preset-rest" data-val="90">90s</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-set-action="preset-rest" data-val="120">120s</button>
+          </div>
         </div>
       </div>
 
       <div class="divider"></div>
 
       <div class="switch-row">
-        <div>
+        <div class="switch-row-text">
           <div style="font-weight:700;">Manter tela acesa no treino</div>
           <div class="text-xs text-muted">Evita bloqueio enquanto há treino ativo</div>
         </div>
         <button type="button" class="switch ${s.keepScreenOn !== false ? 'on' : ''}" role="switch" aria-checked="${s.keepScreenOn !== false}" aria-label="Ativar ou desativar tela acesa no treino" data-set-action="toggle" data-key="keepScreenOn"></button>
       </div>
       <div class="switch-row">
-        <div>
+        <div class="switch-row-text">
           <div style="font-weight:700;">Som no fim do descanso</div>
           <div class="text-xs text-muted">Bipe e notificação nativa no APK</div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div class="switch-row-control">
           <button type="button" class="btn btn-ghost btn-sm" data-set-action="test-sound">Testar</button>
           <button type="button" class="switch ${s.soundEnabled ? 'on' : ''}" role="switch" aria-checked="${s.soundEnabled}" aria-label="Ativar ou desativar som" data-set-action="toggle" data-key="soundEnabled"></button>
         </div>
       </div>
       <div class="switch-row">
-        <div>
+        <div class="switch-row-text">
           <div style="font-weight:700;">Vibração no fim do descanso</div>
           <div class="text-xs text-muted">Haptics e alerta ao terminar séries</div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div class="switch-row-control">
           <button type="button" class="btn btn-ghost btn-sm" data-set-action="test-vibe">Testar</button>
           <button type="button" class="switch ${s.vibrationEnabled ? 'on' : ''}" role="switch" aria-checked="${s.vibrationEnabled}" aria-label="Ativar ou desativar vibração" data-set-action="toggle" data-key="vibrationEnabled"></button>
         </div>
@@ -253,7 +255,7 @@ export function mountSettingsView(container) {
 
           <div class="section-label">
             <span>Cofre local (Auto-Snapshots)</span>
-            <button type="button" class="btn btn-ghost btn-sm" data-set-action="create-snapshot" style="min-height:36px;padding:4px 8px;">+ Criar ponto</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-set-action="create-snapshot">+ Criar ponto</button>
           </div>
           <div id="snapshots-list-wrap" class="snapshot-list">
             <div class="text-xs text-muted">Carregando pontos de restauração...</div>

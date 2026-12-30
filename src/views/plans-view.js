@@ -70,21 +70,23 @@ function mountWorkoutExercisesSubView(container, workout) {
         const metaLine = formatExerciseMetaLine(resolveExerciseMetadata(ex, store.state.exerciseLibrary));
         return `
         <div class="exercise-edit-item" data-drag-idx="${idx}">
-          <div class="drag-handle" data-drag-handle="${idx}" aria-label="Arrastar para reordenar" title="Segure e arraste">⠿</div>
-          <div style="min-width:0;flex:1;">
-            <div style="font-weight:700;font-size:0.96rem;">${esc(ex.name)}</div>
-            ${metaLine ? `<div class="text-xs" style="color:var(--primary);margin-bottom:2px;">${esc(metaLine)}</div>` : ''}
-            <div class="text-xs text-muted">
-              ${ex.sets}× ${esc(ex.reps)} · ${ex.type === 'timed' ? `Tempo (${esc(ex.durationUnit)})` : 'Carga e reps'} · Descanso ${ex.rest}s
+          <div class="exercise-edit-main">
+            <div class="drag-handle" data-drag-handle="${idx}" aria-label="Arrastar para reordenar" title="Segure e arraste">⠿</div>
+            <div class="exercise-edit-info">
+              <div style="font-weight:700;font-size:0.96rem;">${esc(ex.name)}</div>
+              ${metaLine ? `<div class="text-xs" style="color:var(--primary);margin-bottom:2px;">${esc(metaLine)}</div>` : ''}
+              <div class="text-xs text-muted">
+                ${ex.sets}× ${esc(ex.reps)} · ${ex.type === 'timed' ? `Tempo (${esc(ex.durationUnit)})` : 'Carga e reps'} · Descanso ${ex.rest}s
+              </div>
+              ${ex.notes ? `<div class="text-xs" style="color:var(--accent);margin-top:2px;">${esc(ex.notes)}</div>` : ''}
             </div>
-            ${ex.notes ? `<div class="text-xs" style="color:var(--accent);margin-top:2px;">${esc(ex.notes)}</div>` : ''}
           </div>
-          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+          <div class="exercise-edit-actions">
             <button type="button" class="btn-icon" data-plans-action="info-ex" data-exid="${esc(ex.id)}" aria-label="Como fazer ${esc(ex.name)}" title="Guia e mapa muscular">ⓘ</button>
             <button type="button" class="btn-icon" data-plans-action="move-ex" data-idx="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Subir exercício">↑</button>
             <button type="button" class="btn-icon" data-plans-action="move-ex" data-idx="${idx}" data-dir="1" ${idx === workout.exercises.length - 1 ? 'disabled' : ''} aria-label="Descer exercício">↓</button>
             <button type="button" class="btn-icon" data-plans-action="edit-ex" data-exid="${esc(ex.id)}" aria-label="Editar exercício">✎</button>
-            <button type="button" class="btn-icon" style="color:#fca5a5;" data-plans-action="delete-ex" data-exid="${esc(ex.id)}" aria-label="Excluir exercício">✕</button>
+            <button type="button" class="btn-icon btn-icon-danger" data-plans-action="delete-ex" data-exid="${esc(ex.id)}" aria-label="Excluir exercício">✕</button>
           </div>
         </div>
       `;
@@ -98,14 +100,14 @@ function mountWorkoutExercisesSubView(container, workout) {
 
   container.innerHTML = `
     <header class="page-header">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
         <button type="button" class="btn-icon" data-plans-action="back" aria-label="Voltar para fichas">←</button>
-        <div style="min-width:0;">
+        <div style="min-width:0;flex:1;">
           <h1 class="page-title" style="font-size:1.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(workout.name)}</h1>
           <p class="page-subtitle">${esc(daysText)}</p>
         </div>
       </div>
-      <button type="button" class="btn btn-secondary btn-sm" data-plans-action="edit-workout">Editar info</button>
+      <button type="button" class="btn btn-secondary btn-sm" style="flex-shrink:0;" data-plans-action="edit-workout">Editar info</button>
     </header>
 
     <section class="card">
@@ -205,7 +207,7 @@ export function mountPlansView(container) {
         <h1 class="page-title">Fichas e Treinos</h1>
         <p class="page-subtitle">Salve fichas completas e organize sua semana</p>
       </div>
-      <div style="display:flex;gap:6px;flex-shrink:0;">
+      <div class="page-header-actions">
         <button type="button" class="btn btn-secondary btn-sm" data-plans-action="open-catalog">Catálogo</button>
         <button type="button" class="btn btn-primary btn-sm" data-plans-action="new-workout">+ Treino</button>
       </div>
@@ -250,19 +252,19 @@ export function mountPlansView(container) {
           : '<span class="badge">Sem dia</span>';
         return `
           <div class="card" style="background:var(--bg-surface);margin-bottom:10px;padding:12px;">
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;">
-              <div style="min-width:0;">
+            <div class="plan-workout-header">
+              <div class="plan-workout-info">
                 <div style="font-weight:800;font-size:1rem;margin-bottom:4px;">${esc(w.name)}</div>
                 <div style="display:flex;flex-wrap:wrap;gap:4px;">${daysHtml}</div>
               </div>
-              <span class="badge">${(w.exercises || []).length} ex.</span>
+              <span class="badge plan-workout-count">${(w.exercises || []).length} ex.</span>
             </div>
             ${w.notes ? `<div class="text-xs text-muted mb-2">${esc(w.notes)}</div>` : ''}
-            <div class="btn-row">
+            <div class="btn-row workout-card-actions">
               <button type="button" class="btn btn-primary btn-sm" data-plans-action="open-exercises" data-id="${esc(w.id)}">Exercícios</button>
               <button type="button" class="btn btn-secondary btn-sm" data-plans-action="edit-workout" data-id="${esc(w.id)}">Editar</button>
               <button type="button" class="btn btn-secondary btn-sm" data-plans-action="duplicate-workout" data-id="${esc(w.id)}">Duplicar</button>
-              <button type="button" class="btn btn-danger btn-sm" data-plans-action="delete-workout" data-id="${esc(w.id)}" aria-label="Excluir treino ${esc(w.name)}">✕</button>
+              <button type="button" class="btn btn-danger btn-sm btn-delete-workout" data-plans-action="delete-workout" data-id="${esc(w.id)}" aria-label="Excluir treino ${esc(w.name)}">✕</button>
             </div>
           </div>
         `;

@@ -95,7 +95,7 @@ function renderSetRow(ex, exIdx, st, setIdx, { unit, step, workingNumber, prevSe
               <button type="button" class="stepper-btn" data-action="step-val" data-ex="${exIdx}" data-set="${setIdx}" data-field="duration" data-delta="${durStep}" aria-label="Aumentar duração">+</button>
             </div>
           </div>
-          <button type="button" class="btn btn-secondary" style="height:46px;padding:0 12px;" data-action="toggle-ex-sw" data-ex="${exIdx}" data-set="${setIdx}" aria-label="Cronômetro para esta série">
+          <button type="button" class="btn btn-secondary timed-sw-btn" data-action="toggle-ex-sw" data-ex="${exIdx}" data-set="${setIdx}" aria-label="Cronômetro para esta série">
             ${swRunning ? 'Parar' : 'Cron.'}
           </button>
           <button type="button" class="check-set-btn ${st.completed ? 'checked' : ''}" data-action="toggle-set" data-ex="${exIdx}" data-set="${setIdx}" aria-pressed="${st.completed ? 'true' : 'false'}" aria-label="Marcar série ${setIdx + 1} como concluída">

@@ -48,7 +48,7 @@ export class LineChartElement extends HTMLElement {
     this.innerHTML = `
       <section class="chart-card">
         <div class="chart-header">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <div class="chart-header-title-group">
             <h2 class="chart-title">${esc(title)}</h2>
             ${deltaBadge}
           </div>
@@ -60,12 +60,12 @@ export class LineChartElement extends HTMLElement {
   }
 
   buildSVG(points, { color, unit, id }) {
-    const W = 540;
-    const H = 200;
-    const padL = 48;
-    const padR = 18;
+    const W = 460;
+    const H = 205;
+    const padL = 52;
+    const padR = 24;
     const padT = 18;
-    const padB = 34;
+    const padB = 36;
     const innerW = W - padL - padR;
     const innerH = H - padT - padB;
 
@@ -104,7 +104,7 @@ export class LineChartElement extends HTMLElement {
         : formatNumber(val, val < 10 ? 1 : 0);
       return `
         <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#2c2c31" stroke-dasharray="4 4" stroke-width="1" />
-        <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#a1a1aa" font-size="11">${esc(label)}</text>
+        <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#a1a1aa" font-size="13">${esc(label)}</text>
       `;
     }).join('');
 
@@ -127,7 +127,10 @@ export class LineChartElement extends HTMLElement {
 
     const xLabels = coords.map((c, idx) => {
       if (!xLabelIndices.has(idx)) return '';
-      return `<text x="${c.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#a1a1aa" font-size="11">${esc(c.label)}</text>`;
+      let anchor = 'middle';
+      if (coords.length > 1 && idx === 0) anchor = 'start';
+      else if (coords.length > 1 && idx === coords.length - 1) anchor = 'end';
+      return `<text x="${c.x.toFixed(1)}" y="${H - 10}" text-anchor="${anchor}" fill="#a1a1aa" font-size="13">${esc(c.label)}</text>`;
     }).join('');
 
     const circles = coords.map((c) => `
