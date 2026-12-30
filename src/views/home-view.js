@@ -83,14 +83,14 @@ export function mountHomeView(container) {
           ${(primary.exercises || []).length > 5 ? `<span class="badge">+${primary.exercises.length - 5} mais</span>` : ''}
         </div>
         <button type="button" class="btn btn-primary btn-block" data-home-action="start" data-id="${esc(primary.id)}">
-          ▶ Iniciar treino de hoje
+          Iniciar treino de hoje
         </button>
         ${todayWorkouts.length > 1 ? `
           <div class="mt-3">
             <div class="text-xs text-muted mb-2">Outros treinos marcados para hoje:</div>
             ${todayWorkouts.slice(1).map((w) => `
               <button type="button" class="btn btn-secondary btn-block mb-2" data-home-action="start" data-id="${esc(w.id)}">
-                ▶ Iniciar ${esc(w.name)}
+                Iniciar ${esc(w.name)}
               </button>
             `).join('')}
           </div>
@@ -133,7 +133,6 @@ export function mountHomeView(container) {
     `;
   }).join('') : `
     <div class="empty-state">
-      <span class="empty-state-icon">🏋️</span>
       <h3>Nenhum treino cadastrado</h3>
       <p>Crie seu primeiro treino na aba Fichas para começar.</p>
       <button type="button" class="btn btn-primary" data-home-action="go-plans">Ir para Fichas</button>
@@ -169,7 +168,7 @@ export function mountHomeView(container) {
       <div class="section-label">
         <span>Esta semana</span>
         <span style="display:flex;align-items:center;gap:6px;">
-          ${streak.currentStreak > 0 ? `<span class="badge badge-primary tabular" title="Semanas consecutivas batendo a meta">🔥 ${streak.currentStreak} sem.</span>` : ''}
+          ${streak.currentStreak > 0 ? `<span class="badge badge-primary tabular" title="Semanas consecutivas batendo a meta">Seq. ${streak.currentStreak} sem.</span>` : ''}
           <span class="tabular" style="color:var(--text);">${weekSummary.doneCount}/${weekSummary.plannedCount} treinos</span>
         </span>
       </div>

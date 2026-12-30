@@ -151,7 +151,6 @@ function renderSummaryTab(meta, entries, unit) {
   if (!entries.length) {
     return `
       <div class="empty-state" style="padding:28px 14px;">
-        <span class="empty-state-icon">📊</span>
         <h3>Sem histórico ainda</h3>
         <p>Complete e salve um treino com "${esc(meta.name)}" para acompanhar seus recordes e evolução.</p>
       </div>
@@ -168,7 +167,7 @@ function renderSummaryTab(meta, entries, unit) {
     <div class="stat-grid mb-3">
       <div class="stat-box">
         <span class="stat-label">${isTimed ? 'Recorde tempo' : 'Maior carga'}</span>
-        <span class="stat-value tabular" style="color:var(--gold);">🏆 ${formatNumber(bestMax, 1)} ${esc(isTimed ? durUnit : unit)}</span>
+        <span class="stat-value tabular" style="color:var(--gold);">${formatNumber(bestMax, 1)} ${esc(isTimed ? durUnit : unit)}</span>
       </div>
       <div class="stat-box">
         <span class="stat-label">${isTimed ? 'Maior total' : '1RM estimado'}</span>
@@ -188,7 +187,6 @@ function renderHistoryTab(entries, unit) {
   if (!entries.length) {
     return `
       <div class="empty-state" style="padding:28px 14px;">
-        <span class="empty-state-icon">🗓</span>
         <h3>Nenhuma sessão registrada</h3>
         <p>Assim que você concluir séries deste exercício, cada execução aparecerá aqui.</p>
       </div>
@@ -211,7 +209,7 @@ function renderHistoryTab(entries, unit) {
           <div class="detail-history-sets">
             ${entry.sets.map((st, idx) => `
               <span class="badge ${st.hasPR ? 'badge-gold' : ''} tabular">
-                S${idx + 1}: ${esc(st.text)}${st.hasPR ? ' 🏆' : ''}
+                S${idx + 1}: ${esc(st.text)}${st.hasPR ? ' · PR' : ''}
               </span>
             `).join('')}
           </div>

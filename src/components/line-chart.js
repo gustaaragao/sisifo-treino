@@ -131,7 +131,7 @@ export class LineChartElement extends HTMLElement {
     }).join('');
 
     const circles = coords.map((c) => `
-      <g class="chart-point ${c.isPR ? 'is-pr' : ''}" data-cx="${c.x.toFixed(1)}" data-tip="${esc(`${c.fullDate}: ${formatNumber(c.value, 1)} ${unit}${c.isPR ? ' 🏆' : ''}`)}" style="cursor:pointer;">
+      <g class="chart-point ${c.isPR ? 'is-pr' : ''}" data-cx="${c.x.toFixed(1)}" data-tip="${esc(`${c.fullDate}: ${formatNumber(c.value, 1)} ${unit}${c.isPR ? ' (PR)' : ''}`)}" style="cursor:pointer;">
         <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="16" fill="transparent" />
         <circle class="chart-dot-halo" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="9" fill="none" stroke="${safeColor}" stroke-width="1.5" opacity="0" />
         <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${c.isPR ? '6' : '5'}" fill="${c.isPR ? safeColor : '#0a0a0b'}" stroke="${safeColor}" stroke-width="3" />

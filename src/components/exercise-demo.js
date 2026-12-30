@@ -472,7 +472,7 @@ export class ExerciseDemoElement extends HTMLElement {
         <div class="exercise-demo-top">
           <span class="badge">${esc(tpl.label)}</span>
           <button type="button" class="btn btn-ghost btn-sm demo-toggle-btn" aria-pressed="${this._paused ? 'true' : 'false'}">
-            ${this._paused ? '▶ Animar' : '⏸ Pausar'}
+            ${this._paused ? 'Animar' : 'Pausar'}
           </button>
         </div>
         <svg class="exercise-demo-svg" viewBox="0 0 220 132" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Demonstração animada: ${esc(tpl.label)}">
@@ -488,7 +488,7 @@ export class ExerciseDemoElement extends HTMLElement {
         const box = this.querySelector('.exercise-demo-box');
         if (box) box.classList.toggle('is-paused', this._paused);
         toggleBtn.setAttribute('aria-pressed', this._paused ? 'true' : 'false');
-        toggleBtn.textContent = this._paused ? '▶ Animar' : '⏸ Pausar';
+        toggleBtn.textContent = this._paused ? 'Animar' : 'Pausar';
       });
     }
   }

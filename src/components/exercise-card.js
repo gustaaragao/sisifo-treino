@@ -15,10 +15,10 @@ import {
 export function renderPRBadges(setObj) {
   if (isWarmupSet(setObj)) return '';
   return [
-    setObj.prWeight ? '<span class="badge badge-gold">🏆 PR Carga</span>' : '',
-    setObj.prReps ? '<span class="badge badge-gold">🏆 PR Reps</span>' : '',
-    setObj.pr1RM && !setObj.prWeight ? '<span class="badge badge-gold">🏆 PR 1RM</span>' : '',
-    setObj.prDuration ? '<span class="badge badge-gold">🏆 PR Tempo</span>' : ''
+    setObj.prWeight ? '<span class="badge badge-gold">PR Carga</span>' : '',
+    setObj.prReps ? '<span class="badge badge-gold">PR Reps</span>' : '',
+    setObj.pr1RM && !setObj.prWeight ? '<span class="badge badge-gold">PR 1RM</span>' : '',
+    setObj.prDuration ? '<span class="badge badge-gold">PR Tempo</span>' : ''
   ].filter(Boolean).join('');
 }
 
@@ -96,7 +96,7 @@ function renderSetRow(ex, exIdx, st, setIdx, { unit, step, workingNumber, prevSe
             </div>
           </div>
           <button type="button" class="btn btn-secondary" style="height:46px;padding:0 12px;" data-action="toggle-ex-sw" data-ex="${exIdx}" data-set="${setIdx}" aria-label="Cronômetro para esta série">
-            ${swRunning ? '⏹' : '⏱'}
+            ${swRunning ? 'Parar' : 'Cron.'}
           </button>
           <button type="button" class="check-set-btn ${st.completed ? 'checked' : ''}" data-action="toggle-set" data-ex="${exIdx}" data-set="${setIdx}" aria-pressed="${st.completed ? 'true' : 'false'}" aria-label="Marcar série ${setIdx + 1} como concluída">
             ✓
@@ -186,14 +186,14 @@ export function renderExerciseCard(ex, exIdx, { sessions, session, step, exercis
   const pinnedBannerHtml = pinnedNote ? `
     <div class="pinned-note-banner">
       <div style="min-width:0;flex:1;">
-        <span class="pinned-note-tag">📌 Nota fixa</span>
+        <span class="pinned-note-tag">Nota fixa</span>
         <span class="text-sm">${esc(pinnedNote)}</span>
       </div>
       <button type="button" class="btn-icon" data-action="edit-pinned-note" data-ex="${exIdx}" aria-label="Editar nota fixa">✎</button>
     </div>
   ` : `
     <button type="button" class="pinned-note-add-btn" data-action="edit-pinned-note" data-ex="${exIdx}">
-      📌 Fixar nota permanente (banco, pino, pegada...)
+      + Fixar nota permanente (banco, pino, pegada...)
     </button>
   `;
 
@@ -222,11 +222,11 @@ export function renderExerciseCard(ex, exIdx, { sessions, session, step, exercis
       ${rowsHtml}
       <div class="exercise-actions-bar mt-2 mb-3">
         <button type="button" class="btn btn-secondary btn-sm" data-action="add-set" data-ex="${exIdx}">+ Série</button>
-        ${ex.type !== 'timed' ? `<button type="button" class="btn btn-secondary btn-sm" data-action="generate-warmup" data-ex="${exIdx}" aria-label="Gerar séries de aquecimento">🔥 Aquecer</button>` : ''}
-        ${ex.type !== 'timed' ? `<button type="button" class="btn btn-secondary btn-sm" data-action="open-plate-calc" data-ex="${exIdx}" aria-label="Abrir calculadora de anilhas">🏋 Anilhas</button>` : ''}
-        <button type="button" class="btn btn-secondary btn-sm" data-action="manual-rest" data-sec="${esc(Number(ex.rest) || 0)}" data-label="${esc(ex.name)}">⏱ ${esc(restLabel)}</button>
-        <button type="button" class="btn btn-icon" data-action="edit-ex-rest" data-ex="${exIdx}" aria-label="Ajustar descanso de ${esc(ex.name)}" title="Ajustar descanso">⚙</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-action="exercise-info" data-ex="${exIdx}" aria-label="Como fazer ${esc(ex.name)}">ⓘ Guia</button>
+        ${ex.type !== 'timed' ? `<button type="button" class="btn btn-secondary btn-sm" data-action="generate-warmup" data-ex="${exIdx}" aria-label="Gerar séries de aquecimento">Aquecer</button>` : ''}
+        ${ex.type !== 'timed' ? `<button type="button" class="btn btn-secondary btn-sm" data-action="open-plate-calc" data-ex="${exIdx}" aria-label="Abrir calculadora de anilhas">Anilhas</button>` : ''}
+        <button type="button" class="btn btn-secondary btn-sm" data-action="manual-rest" data-sec="${esc(Number(ex.rest) || 0)}" data-label="${esc(ex.name)}">Desc. ${esc(restLabel)}</button>
+        <button type="button" class="btn btn-icon" data-action="edit-ex-rest" data-ex="${exIdx}" aria-label="Ajustar descanso de ${esc(ex.name)}" title="Ajustar descanso">✎</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="exercise-info" data-ex="${exIdx}" aria-label="Como fazer ${esc(ex.name)}">Guia</button>
         <button type="button" class="btn btn-icon" data-action="exercise-menu" data-ex="${exIdx}" aria-label="Mais opções para ${esc(ex.name)}" title="Mais opções">⋮</button>
       </div>
       <div class="field" style="margin-bottom:0;">
@@ -242,7 +242,7 @@ export function renderExerciseCard(ex, exIdx, { sessions, session, step, exercis
         <div style="min-width:0;flex:1;">
           <div class="exercise-card-title">
             <span>${esc(ex.name)}</span>
-            ${hasPR ? '<span class="badge badge-gold" style="padding:2px 8px;">🏆 PR</span>' : ''}
+            ${hasPR ? '<span class="badge badge-gold" style="padding:2px 8px;">PR</span>' : ''}
             ${warmupCount > 0 ? `<span class="badge badge-warmup-mini">${warmupCount}W</span>` : ''}
           </div>
           <div class="exercise-card-sub">

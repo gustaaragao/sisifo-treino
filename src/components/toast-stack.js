@@ -13,7 +13,7 @@ export class ToastStackElement extends HTMLElement {
   push(message, isError = false) {
     const el = document.createElement('div');
     el.className = `toast ${isError ? 'error' : ''}`;
-    el.innerHTML = `<span>${isError ? '⚠️' : '✓'}</span><span>${esc(message)}</span>`;
+    el.innerHTML = `<span>${isError ? '!' : '✓'}</span><span>${esc(message)}</span>`;
     this.appendChild(el);
     setTimeout(() => {
       el.style.opacity = '0';

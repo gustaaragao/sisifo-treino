@@ -106,7 +106,7 @@ export function openSessionDetailsModal(sessionId) {
               ? formatExerciseDuration(st.duration, ex.durationUnit)
               : (w > 0 ? `${formatNumber(w)} ${unit} × ${st.reps} reps` : `${st.reps} reps`);
             const effort = !isWarmupSet(st) ? formatEffortLabel(st.rir, effortScale) : '';
-            const pr = (!isWarmupSet(st) && (st.prWeight || st.prReps || st.prDuration || st.pr1RM)) ? ' 🏆' : '';
+            const pr = (!isWarmupSet(st) && (st.prWeight || st.prReps || st.prDuration || st.pr1RM)) ? ' · PR' : '';
             return `
               <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:0.86rem;color:${st.completed ? 'var(--text)' : 'var(--text-subtle)'};">
                 <span>${esc(label)}${st.completed ? '' : ' (não concluída)'}</span>

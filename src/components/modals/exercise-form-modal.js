@@ -45,7 +45,7 @@ export function openExerciseFormModal(workoutId, exerciseId = null, prefill = nu
     <form id="exercise-form">
       <div class="mb-3">
         <button type="button" class="btn btn-secondary btn-block btn-sm" id="ef-open-picker">
-          📚 Explorar biblioteca com filtros e guia visual
+          Explorar biblioteca com filtros e guia visual
         </button>
       </div>
 

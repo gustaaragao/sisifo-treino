@@ -17,7 +17,7 @@ export class RestTimerBarElement extends HTMLElement {
           <div style="display:flex;gap:6px;align-items:center;">
             <button type="button" class="btn btn-secondary btn-sm" data-rest-action="sub15" aria-label="Reduzir 15 segundos">-15s</button>
             <button type="button" class="btn btn-secondary btn-sm" data-rest-action="add15" aria-label="Adicionar 15 segundos">+15s</button>
-            <button type="button" class="btn btn-secondary btn-sm rest-toggle-btn" data-rest-action="toggle" aria-label="Pausar ou retomar descanso">⏸</button>
+            <button type="button" class="btn btn-secondary btn-sm rest-toggle-btn" data-rest-action="toggle" aria-label="Pausar ou retomar descanso">Pausar</button>
             <button type="button" class="btn btn-primary btn-sm" data-rest-action="stop" aria-label="Fechar cronômetro">OK</button>
           </div>
         </div>
@@ -65,7 +65,7 @@ export class RestTimerBarElement extends HTMLElement {
       ? Math.max(0, Math.min(100, (snap.remainingSeconds / snap.totalSeconds) * 100))
       : 0;
     this.fillEl.style.width = `${snap.finished ? 100 : pct}%`;
-    this.toggleBtn.textContent = snap.paused ? '▶' : '⏸';
+    this.toggleBtn.textContent = snap.paused ? 'Retomar' : 'Pausar';
     this.toggleBtn.disabled = snap.finished;
   }
 }

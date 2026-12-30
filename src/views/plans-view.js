@@ -91,7 +91,6 @@ function mountWorkoutExercisesSubView(container, workout) {
       }).join('')
     : `
       <div class="empty-state">
-        <span class="empty-state-icon">📋</span>
         <h3>Treino sem exercícios</h3>
         <p>Adicione exercícios da biblioteca ou crie um personalizado abaixo.</p>
       </div>
@@ -117,7 +116,7 @@ function mountWorkoutExercisesSubView(container, workout) {
       <div id="exercise-sortable-list">${exListHtml}</div>
       <div class="btn-row mt-3">
         <button type="button" class="btn btn-primary" data-plans-action="pick-ex">
-          📚 Da biblioteca
+          Da biblioteca
         </button>
         <button type="button" class="btn btn-secondary" data-plans-action="add-ex">
           + Personalizado
@@ -207,7 +206,7 @@ export function mountPlansView(container) {
         <p class="page-subtitle">Salve fichas completas e organize sua semana</p>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
-        <button type="button" class="btn btn-secondary btn-sm" data-plans-action="open-catalog">📚 Catálogo</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-plans-action="open-catalog">Catálogo</button>
         <button type="button" class="btn btn-primary btn-sm" data-plans-action="new-workout">+ Treino</button>
       </div>
     </header>
@@ -228,9 +227,9 @@ export function mountPlansView(container) {
         </select>
       </div>
       <div class="btn-row">
-        <button type="button" class="btn btn-secondary btn-sm" data-plans-action="save-plan">💾 Salvar como ficha</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-plans-action="rename-plan">✎ Renomear</button>
-        ${store.state.plans.length > 1 ? '<button type="button" class="btn btn-danger btn-sm" data-plans-action="delete-plan">🗑 Excluir ficha</button>' : ''}
+        <button type="button" class="btn btn-secondary btn-sm" data-plans-action="save-plan">Salvar como ficha</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-plans-action="rename-plan">Renomear</button>
+        ${store.state.plans.length > 1 ? '<button type="button" class="btn btn-danger btn-sm" data-plans-action="delete-plan">Excluir ficha</button>' : ''}
       </div>
     </section>
 
@@ -241,7 +240,6 @@ export function mountPlansView(container) {
       </div>
       ${workouts.length === 0 ? `
         <div class="empty-state">
-          <span class="empty-state-icon">🗓</span>
           <h3>Nenhum treino nesta ficha</h3>
           <p>Crie treinos e associe aos dias da semana.</p>
           <button type="button" class="btn btn-primary" data-plans-action="new-workout">+ Criar primeiro treino</button>

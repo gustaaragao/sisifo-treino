@@ -367,7 +367,7 @@ function openExerciseMenuModal(exIdx) {
         </button>
       ` : ''}
       <button type="button" class="set-type-option set-type-option-danger" id="ex-menu-remove">
-        <span style="font-size:1.15rem;">🗑</span>
+        <span style="font-size:1.05rem;">✕</span>
         <span style="flex:1;text-align:left;">
           <strong style="display:block;">Remover deste treino</strong>
           <span class="text-xs text-muted">Remove apenas desta sessão em andamento</span>
@@ -451,7 +451,7 @@ function promptFinishWorkout() {
       <div class="stat-box"><span class="stat-label">Séries</span><span class="stat-value tabular">${stats.completedSets}/${stats.totalSets}</span></div>
       <div class="stat-box"><span class="stat-label">Volume</span><span class="stat-value tabular">${esc(formatVolume(stats.totalVolume, sess.unit))}</span></div>
     </div>
-    ${stats.prCount > 0 ? `<div class="badge badge-gold mb-2">🏆 ${stats.prCount} recorde(s) pessoal(is) batido(s)!</div>` : ''}
+    ${stats.prCount > 0 ? `<div class="badge badge-gold mb-2">${stats.prCount} recorde(s) pessoal(is) batido(s)!</div>` : ''}
     ${structureChanged ? `
       <label class="checkbox-row mb-2">
         <input type="checkbox" id="finish-sync-plan" />
@@ -508,12 +508,11 @@ export function mountWorkoutView(container) {
       </header>
       <section class="card">
         <div class="empty-state" style="padding:20px 8px 16px;">
-          <span class="empty-state-icon">💪</span>
           <h3>Nenhum treino em andamento</h3>
           <p>Suas séries são salvas automaticamente a cada marcação, sem risco de perder dados.</p>
           ${todayWorkout ? `
             <button type="button" class="btn btn-primary btn-block mb-2" data-action="start-workout" data-id="${esc(todayWorkout.id)}">
-              ▶ Iniciar treino de hoje: ${esc(todayWorkout.name)}
+              Iniciar treino de hoje: ${esc(todayWorkout.name)}
             </button>
           ` : ''}
           <button type="button" class="btn btn-secondary btn-block mb-3" data-action="start-empty">
@@ -555,13 +554,13 @@ export function mountWorkoutView(container) {
         <div style="min-width:0;">
           <h1 class="page-title" style="font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(sess.workoutName)}</h1>
           <div class="active-metrics mt-2" style="margin-top:4px;">
-            <span class="badge tabular">⏱ <span id="active-session-clock">${esc(formatClock(elapsed))}</span></span>
+            <span class="badge tabular"><span id="active-session-clock">${esc(formatClock(elapsed))}</span></span>
             <span class="badge tabular" id="active-sets-badge">${stats.completedSets}/${stats.totalSets} séries</span>
             <span class="badge badge-primary tabular" id="active-vol-badge">${esc(formatVolume(stats.totalVolume, sess.unit))}</span>
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button type="button" class="btn btn-icon" data-action="discard-workout" aria-label="Descartar treino" title="Descartar treino">🗑</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="discard-workout" aria-label="Descartar treino" title="Descartar treino">Descartar</button>
           <button type="button" class="btn btn-primary btn-sm" data-action="finish-workout">Finalizar</button>
         </div>
       </div>
@@ -582,7 +581,6 @@ export function mountWorkoutView(container) {
     })).join('') : `
       <section class="card">
         <div class="empty-state" style="padding:20px 10px;">
-          <span class="empty-state-icon">🏋️</span>
           <h3>Treino livre pronto</h3>
           <p>Toque no botão abaixo para adicionar exercícios da biblioteca ou personalizados.</p>
         </div>
@@ -694,7 +692,7 @@ export function mountWorkoutView(container) {
         if (store.state.settings.vibrationEnabled) {
           triggerHaptic(res.gotPR ? 'success' : 'light');
         }
-        if (res.gotPR) showToast('🏆 Novo recorde pessoal! Série salva.');
+        if (res.gotPR) showToast('Novo recorde pessoal! Série salva.');
         else if (res.restSkipped === 'dropset') showToast('Drop set salvo! Descanso pulado automaticamente.');
         else showToast('Série concluída e salva!');
       }

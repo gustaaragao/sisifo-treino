@@ -66,7 +66,6 @@ function renderSessionsSubView(container) {
   const sessionsHtml = sessions.length === 0
     ? `
       <div class="empty-state">
-        <span class="empty-state-icon">📈</span>
         <h3>Nenhuma sessão registrada ainda</h3>
         <p>Finalize seu primeiro treino para ver o histórico, estatísticas e gráficos de evolução.</p>
         <button type="button" class="btn btn-primary" data-hist-action="go-home">Ir para Hoje</button>
@@ -75,7 +74,6 @@ function renderSessionsSubView(container) {
     : (filteredSessions.length === 0
       ? `
         <div class="empty-state" style="padding:22px 10px;">
-          <span class="empty-state-icon">🔍</span>
           <h3>Nenhuma sessão encontrada</h3>
           <p>Limpe a busca ou o filtro de data para ver todo o histórico.</p>
           <button type="button" class="btn btn-secondary btn-sm" data-hist-action="clear-filters">Limpar filtros</button>
@@ -90,12 +88,12 @@ function renderSessionsSubView(container) {
                 <div class="workout-list-title">${esc(s.workoutName)}</div>
                 <div class="workout-list-meta">${esc(formatDateFull(s.finishedAt || s.startedAt))} · ${esc(formatTimeHM(s.finishedAt || s.startedAt))}</div>
               </div>
-              ${stats.prCount > 0 ? `<span class="badge badge-gold">🏆 ${stats.prCount} PR</span>` : ''}
+              ${stats.prCount > 0 ? `<span class="badge badge-gold">${stats.prCount} PR</span>` : ''}
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-              <span class="badge tabular">⏱ ${esc(formatDurationHuman(s.durationSeconds))}</span>
-              <span class="badge tabular">✓ ${stats.completedSets}/${stats.totalSets} séries</span>
-              <span class="badge badge-primary tabular">🏋 ${esc(formatVolume(stats.totalVolume, settings.unit))}</span>
+              <span class="badge tabular">${esc(formatDurationHuman(s.durationSeconds))}</span>
+              <span class="badge tabular">${stats.completedSets}/${stats.totalSets} séries</span>
+              <span class="badge badge-primary tabular">${esc(formatVolume(stats.totalVolume, settings.unit))}</span>
             </div>
             <div class="btn-row mt-2">
               <button type="button" class="btn btn-secondary btn-sm" data-hist-action="view" data-id="${esc(s.id)}">Detalhes</button>
@@ -116,7 +114,7 @@ function renderSessionsSubView(container) {
         <div class="stat-grid mb-3">
           <div class="stat-box">
             <span class="stat-label">Sequência atual</span>
-            <span class="stat-value tabular">🔥 ${streak.currentStreak} sem.</span>
+            <span class="stat-value tabular">${streak.currentStreak} sem.</span>
           </div>
           <div class="stat-box">
             <span class="stat-label">Recorde seq.</span>
@@ -223,7 +221,6 @@ function renderProgressSubView(container) {
       html: `
         <section class="card">
           <div class="empty-state">
-            <span class="empty-state-icon">📊</span>
             <h3>Sem dados para gráficos ainda</h3>
             <p>Complete e salve pelo menos um treino para visualizar sua curva de carga, 1RM estimado e volume.</p>
           </div>
@@ -338,7 +335,7 @@ function renderProgressSubView(container) {
       <div class="stat-grid mb-3">
         <div class="stat-box">
           <span class="stat-label">${isTimed ? 'Recorde tempo' : 'Maior carga'}</span>
-          <span class="stat-value tabular" style="color:var(--gold);">🏆 ${formatNumber(bestMax, 1)} ${esc(isTimed ? durUnit : unit)}</span>
+          <span class="stat-value tabular" style="color:var(--gold);">${formatNumber(bestMax, 1)} ${esc(isTimed ? durUnit : unit)}</span>
         </div>
         <div class="stat-box">
           <span class="stat-label">${isTimed ? 'Maior total' : `1RM (${formula === 'brzycki' ? 'Brzycki' : 'Epley'})`}</span>
@@ -369,7 +366,7 @@ function renderProgressSubView(container) {
         ${points.length === 0 ? '<div class="text-sm text-muted">Nenhuma sessão dentro da janela selecionada.</div>' : [...points].reverse().map((p) => `
           <div class="workout-list-item">
             <div class="workout-list-info">
-              <div class="workout-list-title">${esc(p.fullDate)}${p.isPR ? ' 🏆' : ''}</div>
+              <div class="workout-list-title">${esc(p.fullDate)}${p.isPR ? ' · PR' : ''}</div>
               <div class="workout-list-meta">${esc(p.setsText)}</div>
             </div>
             <span class="badge badge-primary tabular">${isTimed ? `${formatNumber(p.maxMetric, 1)} ${esc(durUnit)}` : (p.est1RM > 0 ? `1RM ${formatNumber(p.est1RM, 1)}` : esc(formatVolume(p.totalMetric, unit)))}</span>
@@ -515,7 +512,6 @@ function renderMusclesSubView(container) {
         </div>
         ${report.groups.length === 0 ? `
           <div class="empty-state" style="padding:22px 10px;">
-            <span class="empty-state-icon">🧬</span>
             <h3>Sem séries válidas neste período</h3>
             <p>Finalize treinos para visualizar o mapa de calor e o equilíbrio de volume semanal.</p>
           </div>
@@ -574,7 +570,6 @@ function renderRecordsSubView() {
       html: `
         <section class="card">
           <div class="empty-state">
-            <span class="empty-state-icon">🏆</span>
             <h3>Quadro de recordes vazio</h3>
             <p>Finalize treinos para montar automaticamente seu painel de recordes pessoais (PRs e Rep Maxes).</p>
           </div>
@@ -596,7 +591,7 @@ function renderRecordsSubView() {
       <section class="card">
         <div class="section-label">
           <span>Quadro de Recordes (PRs)</span>
-          <span class="badge badge-gold tabular">🏆 ${visible.length} exercício(s)</span>
+          <span class="badge badge-gold tabular">${visible.length} exercício(s)</span>
         </div>
         <div class="filter-chips-row" role="group" aria-label="Filtrar recordes por músculo">
           <button type="button" class="filter-chip ${activeFilter === 'all' ? 'active' : ''}" data-hist-action="pr-muscle" data-val="all">Todos</button>
@@ -618,13 +613,13 @@ function renderRecordsSubView() {
                     <div class="text-xs text-muted">${rec.primaryMuscle ? `${esc(getMuscleLabel(rec.primaryMuscle))} · ` : ''}${rec.sessionsCount} sessão(ões)</div>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm" data-hist-action="jump-progress" data-name="${esc(rec.name)}">
-                    📈 Gráfico
+                    Ver gráfico
                   </button>
                 </div>
 
                 ${rec.type === 'timed' ? `
                   <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                    <span class="badge badge-gold tabular">🏆 Melhor tempo: ${formatNumber(rec.bestDuration, 1)} ${esc(rec.durationUnit)}</span>
+                    <span class="badge badge-gold tabular">Melhor tempo: ${formatNumber(rec.bestDuration, 1)} ${esc(rec.durationUnit)}</span>
                     ${rec.bestDurationDate ? `<span class="badge">${esc(formatDateShort(rec.bestDurationDate))}</span>` : ''}
                   </div>
                 ` : `
@@ -683,7 +678,6 @@ function renderBodySubView(container) {
 
         ${trend.points.length === 0 ? `
           <div class="empty-state" style="padding:20px 10px;">
-            <span class="empty-state-icon">⚖️</span>
             <h3>Nenhuma pesagem registrada</h3>
             <p>Registre seu peso corporal e medidas opcionais para acompanhar a média móvel de 7 dias e calcular sua força relativa.</p>
             <button type="button" class="btn btn-primary" data-hist-action="add-body-metric">+ Registrar primeiro peso</button>
@@ -801,10 +795,10 @@ export function mountHistoryView(container) {
         Progresso
       </button>
       <button type="button" class="filter-chip ${activeSub === 'records' ? 'active' : ''}" data-hist-action="subtab" data-sub="records" role="tab" aria-selected="${activeSub === 'records'}">
-        🏆 Recordes
+        Recordes
       </button>
       <button type="button" class="filter-chip ${activeSub === 'body' ? 'active' : ''}" data-hist-action="subtab" data-sub="body" role="tab" aria-selected="${activeSub === 'body'}">
-        ⚖️ Corpo
+        Corpo
       </button>
     </div>
 

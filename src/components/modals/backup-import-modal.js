@@ -20,7 +20,7 @@ export function openPasteBackupModal({ onParsed }) {
     </p>
     <div class="mb-2">
       <button type="button" class="btn btn-secondary btn-sm btn-block" id="paste-clipboard-btn">
-        📋 Colar da área de transferência
+        Colar da área de transferência
       </button>
     </div>
     <div class="field">
@@ -105,7 +105,7 @@ export function openBackupImportChoiceModal({ currentState, incomingState, onMer
 
     <div style="display:flex;flex-direction:column;gap:8px;">
       <button type="button" class="btn btn-primary btn-block" id="import-choice-merge">
-        🔀 Mesclar com meus dados (Recomendado)
+        Mesclar com meus dados (Recomendado)
       </button>
       <button type="button" class="btn btn-danger btn-block" id="import-choice-replace">
         ↻ Substituir todos os dados deste aparelho
