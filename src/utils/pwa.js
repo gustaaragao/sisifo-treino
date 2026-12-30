@@ -7,7 +7,6 @@
  */
 
 const updateListeners = new Set();
-let deferredInstallPrompt = null;
 let activeCheckPromise = null;
 let pendingUpdateReload = false;
 let pendingNativeCheckResolver = null;
@@ -102,7 +101,6 @@ const pwaState = {
     isNativeApk: isNativeApkInit,
     isStandalone: isStandaloneInit
   }),
-  canPromptInstall: false,
   updateAvailable: false,
   updatePhase: 'idle',
   statusMessage: '',
@@ -533,28 +531,6 @@ export async function checkForPWAUpdates({ autoApply = false, silent = false } =
   return activeCheckPromise;
 }
 
-export async function promptPWAInstall() {
-  if (!deferredInstallPrompt) {
-    return { outcome: 'unavailable' };
-  }
-  const promptEvent = deferredInstallPrompt;
-  deferredInstallPrompt = null;
-  setPwaState({ canPromptInstall: false });
-  try {
-    promptEvent.prompt();
-    const choice = await promptEvent.userChoice;
-    if (choice?.outcome === 'accepted') {
-      setPwaState({
-        isStandalone: true,
-        installMode: pwaState.isNativeApk ? 'apk' : 'installed'
-      });
-    }
-    return { outcome: choice?.outcome || 'dismissed' };
-  } catch {
-    return { outcome: 'error' };
-  }
-}
-
 export function initPWA() {
   generateAppleTouchIcon();
 
@@ -571,16 +547,8 @@ export function initPWA() {
       setPwaState({ online: false });
     });
 
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      setPwaState({ canPromptInstall: true });
-    });
-
     window.addEventListener('appinstalled', () => {
-      deferredInstallPrompt = null;
       setPwaState({
-        canPromptInstall: false,
         isStandalone: true,
         installMode: pwaState.isNativeApk ? 'apk' : 'installed'
       });

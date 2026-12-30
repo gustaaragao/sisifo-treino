@@ -10,7 +10,8 @@ O aplicativo Android em `android/` usa **WebView nativa + `androidx.webkit.WebVi
 - **Ponte nativa (`window.SisifoAndroid`):**
   - Compartilhamento nativo de backups JSON/CSV (Google Drive, WhatsApp, Arquivos) via `FileProvider` + `Intent.ACTION_SEND`.
   - Salvamento direto em arquivo (`Intent.ACTION_CREATE_DOCUMENT`) e importação via seletor nativo (`Intent.ACTION_OPEN_DOCUMENT`).
-  - Vibração nativa do aparelho (`Vibrator` / `VibrationEffect`) ao fim do descanso.
+  - Vibração e feedback tátil nativos (`vibrate`, `haptic`), manutenção de tela ligada (`setKeepScreenOn`) e alertas de descanso em segundo plano (`scheduleRestAlert`/`cancelRestAlert` via `AlarmManager` + `RestAlertReceiver`).
+  - Atualização automática via GitHub Releases (`checkAppUpdate`/`downloadAndInstallUpdate`).
   - Botão **Voltar** do Android fecha modais/subtelas antes de minimizar o app.
 - **Sem cache obsoleto de Service Worker:** ao rodar dentro do APK, o registro de Service Worker é pulado automaticamente, garantindo que instalar uma nova versão do APK carregue na hora os novos arquivos preservando 100% dos dados em `IndexedDB` e `localStorage`.
 

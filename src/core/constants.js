@@ -23,13 +23,6 @@ export const RIR_OPTIONS = Object.freeze([
   { rir: 4, label: 'RIR 4+', rpe: 6, desc: '4 ou mais reps na reserva (leve)' }
 ]);
 
-export const SET_TYPES = Object.freeze({
-  NORMAL: 'normal',
-  WARMUP: 'warmup',
-  DROPSET: 'dropset',
-  FAILURE: 'failure'
-});
-
 export const SET_TYPE_META = Object.freeze({
   normal: { code: '', label: 'Normal', desc: 'Série válida padrão (entra no volume e PRs)' },
   warmup: { code: 'W', label: 'Aquecimento', desc: 'Excluída do volume válido e PRs · descanso curto' },

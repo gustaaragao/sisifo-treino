@@ -5,8 +5,6 @@ Este documento fornece o contexto técnico e arquitetural essencial para que age
 ## 1. Propósito da Aplicação
 Aplicativo **mobile-first** de uso pessoal empacotado como **APK Android 100% offline** (WebView nativa com assets embutidos via `WebViewAssetLoader`, sem hospedagem web) para registrar treinos de academia (cargas, repetições, exercícios de cardio/tempo, descanso, recordes pessoais e evolução gráfica), além de gerar uma **cópia extraível em arquivo HTML único offline**.
 
-Referência de requisitos do produto: [PRD.md](./docs/PRD.md).
-
 ## 2. Princípios Arquiteturais Inegociáveis
 1. **Vanilla Web puro:** HTML5 semântico, CSS moderno com Custom Properties e JavaScript ES Modules nativos. **Zero frameworks, zero dependências npm, zero requisições a CDNs/fontes externas.**
 2. **Offline-first e zero perda de dados:** persistência dupla em **IndexedDB** + espelho síncrono em **`localStorage`** (`src/core/storage.js`) com cofre local de auto-snapshots. Cada série concluída ou alterada é salva imediatamente, não apenas ao finalizar o treino.
@@ -41,7 +39,7 @@ scripts/
   check.mjs                 -> Valida sintaxe JS, JSONs, precache SW e zero URLs externas
   dev-server.mjs            -> Servidor HTTP local em Node puro
 tests/                      -> Testes unitários nativos (node:test) e E2E
-docs/                       -> Documentação detalhada (ARCHITECTURE, DATA_MODEL, CONVENTIONS, DEPLOY)
+docs/                       -> Documentação detalhada (ARCHITECTURE, DATA_MODEL, DEPLOY)
 .github/workflows/          -> Pipelines CI, Build APK Android e Release automática
 ```
 
@@ -62,7 +60,6 @@ npm run android:prepare  # Prepara assets e ícones dentro de android/
 ```
 
 ## 6. Documentação Complementar
-- Arquitetura e fluxos: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- Arquitetura, fluxos e convenções: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
 - Modelo de dados e invariantes: [docs/DATA_MODEL.md](./docs/DATA_MODEL.md)
-- Convenções Vanilla Web: [docs/CONVENTIONS.md](./docs/CONVENTIONS.md)
 - Build do APK Android e CI/CD: [docs/DEPLOY.md](./docs/DEPLOY.md)

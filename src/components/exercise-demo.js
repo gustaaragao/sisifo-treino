@@ -438,8 +438,6 @@ const MOVEMENT_TEMPLATES = {
   }
 };
 
-export const AVAILABLE_MOVEMENT_IDS = Object.freeze(Object.keys(MOVEMENT_TEMPLATES));
-
 /**
  * Web Component <app-exercise-demo>
  * Exibe animação vetorial SVG autoral do padrão biomecânico do exercício,

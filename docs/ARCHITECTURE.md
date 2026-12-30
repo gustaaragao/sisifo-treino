@@ -22,7 +22,7 @@ flowchart TD
 ### Responsabilidade de cada camada
 | Camada | Pasta | Responsabilidade | Regra de dependência |
 | :--- | :--- | :--- | :--- |
-| **Android Shell** | `android/` | WebView nativa, `WebViewAssetLoader` local e ponte `SisifoAndroid` (share/save/vibrate). | Não contém lógica de negócio de treino. |
+| **Android Shell** | `android/` | WebView nativa, `WebViewAssetLoader` local e ponte `SisifoAndroid` (`shareFile`, `saveFile`, `vibrate`, `haptic`, `setKeepScreenOn`, `scheduleRestAlert`/`cancelRestAlert`, `checkAppUpdate`/`downloadAndInstallUpdate`). | Não contém lógica de negócio de treino. |
 | **Core** | `src/core/` | Constantes, dados iniciais, persistência e estado reativo (`store`). | Não depende de `views` nem `components`. |
 | **Utils** | `src/utils/` | Funções puras (formatação, matemática de treino, PRs, áudio/vibração, ambiente). | Preferencialmente puras e sem estado global. |
 | **Services** | `src/services/` | Regras de negócio stateful (sessão ativa, cronômetro de descanso, backup JSON/CSV). | Pode usar `core` e `utils`; não manipula DOM diretamente. |
@@ -49,5 +49,13 @@ flowchart TD
 
 1. `npm run build` gera o bundle estático em `dist/` com versão injetada (`window.__SISIFO_TREINO_VERSION__`) e também a cópia em arquivo único (`dist/sisifo-treino-offline.html`).
 2. `npm run android:prepare` copia `dist/` para `android/app/src/main/assets/www/` e os ícones PNG para `android/app/src/main/res/`.
-3. O Gradle compila o projeto nativo em `android/` e o `MainActivity.java` serve os arquivos localmente via `WebViewAssetLoader` em `https://appassets.androidplatform.net/assets/www/index.html` com MIME types estritos para ES Modules (`text/javascript`) e sem permissão `INTERNET`.
+3. O Gradle compila o projeto nativo em `android/` e o `MainActivity.java` serve os arquivos localmente via `WebViewAssetLoader` em `https://appassets.androidplatform.net/assets/www/index.html` com MIME types estritos para ES Modules (`text/javascript`). O APK funciona 100% offline; a permissão `INTERNET` existe exclusivamente para o atualizador nativo (`ApkUpdater.java`) consultar e baixar novas releases públicas no GitHub quando solicitado.
 4. Ao instalar uma versão nova do APK assinada com a mesma keystore, o Android atualiza apenas os assets embutidos e preserva intactos o `IndexedDB` e o `localStorage` do usuário.
+
+## 5. Convenções de Desenvolvimento
+
+- **ES Modules puros:** use caminhos relativos explícitos com `.js`, apenas `import { ... }`, `import '...'` e `export const|let|var|function|async function|class` (compatível com `scripts/build-offline.mjs`). Mantenha cálculos em `src/utils/` puros e evite poluir `window`.
+- **Web Components em Light DOM:** compartilhe `styles/tokens.css`, limpe assinaturas no `disconnectedCallback()` e passe objetos complexos via propriedades JS (`el.data = ...`) em vez de atributos HTML grandes.
+- **Ciclo de vida de Views:** toda view `mount<Nome>View(container)` deve retornar `cleanup()` removendo listeners e timers; prefira delegação de eventos (`data-action` / `data-<view>-action`).
+- **Segurança, toque e modais:** sanitize textos dinâmicos com `esc()`, garanta área clicável mínima de `44px × 44px`, `aria-label` em botões só de ícone, inputs com `font-size: 16px` e `inputmode` apropriado, e modais fecháveis por botão, clique fora e `Escape`.
+- **Testes e commits:** acompanhe regras novas em `src/utils/` ou `src/services/` com testes em `tests/` (`node:test` + `node:assert/strict`) e use Conventional Commits.
