@@ -47,10 +47,25 @@ function runBuild() {
   fs.mkdirSync(DIST, { recursive: true });
 
   // 1) Copia arquivos estáticos do PWA modular para dist/
-  const entriesToCopy = ['index.html', 'manifest.webmanifest', 'assets', 'styles', 'src'];
+  const entriesToCopy = ['manifest.webmanifest', 'assets', 'styles', 'src'];
+  if (fs.existsSync(path.join(ROOT, '.well-known'))) {
+    entriesToCopy.push('.well-known');
+  }
   for (const item of entriesToCopy) {
     copyRecursive(path.join(ROOT, item), path.join(DIST, item));
   }
+
+  // 1.1) Injeta versão/builtAt no dist/index.html para separar versão instalada vs remota
+  const indexSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const versionScript = `  <script>\n    window.__SISIFO_TREINO_VERSION__ = ${JSON.stringify(version)};\n    window.__SISIFO_TREINO_BUILT_AT__ = ${JSON.stringify(builtAt)};\n  </script>\n  <script type="module" src="./src/main.js"></script>`;
+  const indexVersioned = indexSource.replace(
+    /\s*<script type="module" src="\.\/src\/main\.js"><\/script>/,
+    `\n${versionScript}`
+  );
+  if (indexVersioned === indexSource) {
+    throw new Error('Não foi possível injetar versão em dist/index.html');
+  }
+  fs.writeFileSync(path.join(DIST, 'index.html'), indexVersioned, 'utf8');
 
   // 2) Gera dist/version.json com versão única do deploy
   fs.writeFileSync(

@@ -1,0 +1,44 @@
+{
+  "packageId": "app.vercel.sisifo_treino.twa",
+  "host": "sisifo-treino.vercel.app",
+  "name": "Sísifo Treino",
+  "launcherName": "Sísifo Treino",
+  "display": "standalone",
+  "themeColor": "#0a0a0b",
+  "themeColorDark": "#0a0a0b",
+  "navigationColor": "#0a0a0b",
+  "navigationColorDark": "#0a0a0b",
+  "navigationDividerColor": "#18181b",
+  "navigationDividerColorDark": "#18181b",
+  "backgroundColor": "#0a0a0b",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://sisifo-treino.vercel.app/assets/icon-512.png",
+  "maskableIconUrl": "https://sisifo-treino.vercel.app/assets/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "sisifo-release"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://sisifo-treino.vercel.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {
+    "playBilling": {
+      "enabled": false
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 23,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": []
+}

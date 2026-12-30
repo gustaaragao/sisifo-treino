@@ -14,6 +14,7 @@ const MIME = {
   '.mjs': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.json': 'application/json; charset=utf-8'
 };
@@ -143,30 +144,61 @@ async function testDistPWA() {
       const res = await evalJS(`(async () => {
         const expected = [
           "app-bottom-nav", "app-rest-timer", "app-toast-stack",
-          "app-modal", "app-update-banner", "app-week-strip", "app-line-chart"
+          "app-modal", "app-update-banner", "app-week-strip", "app-line-chart",
+          "app-muscle-map", "app-exercise-demo"
         ];
         const definedAll = expected.every(n => Boolean(customElements.get(n)));
 
-        // Fluxo de treino + conclusão + PR + gráfico
+        // Fluxo de treino + guia visual + conclusão + PR + gráfico
         document.querySelector("[data-home-action=start][data-id=w_upper_a]").click();
+        document.querySelector("[data-action=exercise-info][data-ex='0']").click();
+        const hasDemoSvg = Boolean(document.querySelector("app-modal app-exercise-demo svg"));
+        const hasMuscleMapSvg = Boolean(document.querySelector("app-modal app-muscle-map svg"));
+        document.querySelector("app-modal [data-modal-action=close]").click();
+
         const wInp = document.querySelector("input[data-set-field=weight][data-ex='0'][data-set='0']");
         wInp.value = "50"; wInp.dispatchEvent(new Event("input", { bubbles: true }));
         document.querySelector("[data-action=toggle-set][data-ex='0'][data-set='0']").click();
         document.querySelector("[data-action=finish-workout]").click();
         document.querySelector("app-modal [data-modal-action=confirm]").click();
 
-        // Vai para Ajustes e verifica versão + link offline + SW
+        // Verifica catálogo filtrável na aba Fichas
+        document.querySelector("app-bottom-nav .nav-btn[data-tab=plans]").click();
+        document.querySelector("[data-plans-action=open-catalog]").click();
+        const catalogItemsCount = document.querySelectorAll("app-modal .picker-item").length;
+        document.querySelector("app-modal [data-modal-action=close]").click();
+
+        // Vai para Ajustes e verifica versão injetada + link offline + SW + backup + auto-snapshot
         document.querySelector("app-bottom-nav .nav-btn[data-tab=settings]").click();
-        await new Promise(r => setTimeout(r, 400));
+        await new Promise(r => setTimeout(r, 500));
         const swReg = await navigator.serviceWorker.getRegistration();
         const offlineHref = document.querySelector("a[download='sisifo-treino-offline.html']")?.getAttribute("href");
-        const versionBadge = document.querySelectorAll(".card .badge")[0]?.textContent;
+        const versionBadge = document.querySelector("#settings-pwa-card .badge")?.textContent;
+        const injectedVersion = window.__SISIFO_TREINO_VERSION__ || null;
+        const snapshotItems = document.querySelectorAll("#snapshots-list-wrap .snapshot-item").length;
+        const hasShareBackupBtn = Boolean(document.querySelector("[data-set-action=share-backup]"));
+        const hasUpdateBtn = Boolean(document.querySelector("[data-set-action=check-update]"));
 
-        return { definedAll, swRegistered: Boolean(swReg), offlineHref, versionBadge };
+        return {
+          definedAll, hasDemoSvg, hasMuscleMapSvg, catalogItemsCount,
+          swRegistered: Boolean(swReg), offlineHref, versionBadge,
+          injectedVersion, snapshotItems, hasShareBackupBtn, hasUpdateBtn
+        };
       })()`);
 
       console.log('E2E [dist/ PWA]:', JSON.stringify(res));
-      if (!res.definedAll || !res.swRegistered || res.offlineHref !== './sisifo-treino-offline.html') {
+      if (
+        !res.definedAll ||
+        !res.hasDemoSvg ||
+        !res.hasMuscleMapSvg ||
+        res.catalogItemsCount < 80 ||
+        !res.swRegistered ||
+        !res.injectedVersion ||
+        res.snapshotItems < 1 ||
+        !res.hasShareBackupBtn ||
+        !res.hasUpdateBtn ||
+        res.offlineHref !== './sisifo-treino-offline.html'
+      ) {
         throw new Error(`Falha no E2E dist/ PWA: ${JSON.stringify(res)}`);
       }
     });

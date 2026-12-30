@@ -1,5 +1,9 @@
 dist/
 .vercel/
 node_modules/
+.bubblewrap/
+android-build/
+*.keystore
+*.jks
 .DS_Store
 *.log

@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, '..');
 function walk(dir, filterFn) {
   const results = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (['.git', 'dist', 'node_modules'].includes(entry.name)) continue;
+    if (['.git', 'dist', 'node_modules', '.bubblewrap', 'android-build'].includes(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) results.push(...walk(full, filterFn));
     else if (filterFn(full)) results.push(full);
@@ -33,12 +33,16 @@ for (const rel of ['package.json', 'manifest.webmanifest', 'version.json']) {
   }
 }
 
-const optionalVercelJson = path.join(ROOT, 'vercel.json');
-if (fs.existsSync(optionalVercelJson)) {
+for (const optRel of ['vercel.json', 'twa-manifest.json', '.well-known/assetlinks.json']) {
+  const optPath = path.join(ROOT, optRel);
+  if (!fs.existsSync(optPath)) continue;
   try {
-    JSON.parse(fs.readFileSync(optionalVercelJson, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(optPath, 'utf8'));
+    if (optRel === '.well-known/assetlinks.json' && !Array.isArray(parsed)) {
+      errors.push(`${optRel} deve ser um array JSON (Digital Asset Links).`);
+    }
   } catch (err) {
-    errors.push(`JSON inválido em vercel.json: ${err.message}`);
+    errors.push(`JSON inválido em ${optRel}: ${err.message}`);
   }
 }
 
@@ -52,9 +56,11 @@ for (const file of jsFiles) {
   }
 }
 
-// 3) Garante ausência de URLs externas de rede (CDNs, fontes, APIs) no app
+// 3) Garante ausência de URLs externas de rede (CDNs, fontes, APIs) nos arquivos de texto do app
+const TEXT_ASSET_RE = /\.(html|js|mjs|css|svg|json|webmanifest|txt)$/i;
 const appFiles = walk(ROOT, (f) => {
   const rel = path.relative(ROOT, f);
+  if (!TEXT_ASSET_RE.test(rel)) return false;
   return (
     rel === 'index.html' ||
     rel === 'sw.js' ||
