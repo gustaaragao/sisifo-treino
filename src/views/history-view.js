@@ -154,7 +154,7 @@ function renderSessionsSubView(container) {
       <section class="card">
         <div class="section-label">
           <span>Calendário mensal</span>
-          ${dateFilter ? `<button type="button" class="btn btn-ghost btn-sm" data-hist-action="clear-date" style="min-height:36px;padding:4px 8px;">✕ ${esc(dateFilter)}</button>` : '<span class="text-xs text-muted">Toque em um dia para filtrar</span>'}
+          ${dateFilter ? `<button type="button" class="btn btn-ghost btn-sm" data-hist-action="clear-date">✕ ${esc(dateFilter)}</button>` : '<span class="text-xs text-muted">Toque em um dia para filtrar</span>'}
         </div>
         <app-month-calendar id="history-month-cal"></app-month-calendar>
       </section>

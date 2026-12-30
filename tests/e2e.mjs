@@ -438,6 +438,9 @@ async function testMobileResponsiveness() {
           document.querySelector("app-bottom-nav .nav-btn[data-tab=plans]").click();
           await raf();
           results.push(check("plans"));
+          const workoutCardBtnOverflows = Array.from(document.querySelectorAll(".workout-card-actions .btn"))
+            .filter(b => b.scrollWidth > b.clientWidth + 1)
+            .map(b => ({ text: b.textContent.trim(), sw: b.scrollWidth, cw: b.clientWidth }));
           document.querySelector("[data-plans-action=open-exercises]")?.click();
           await raf();
           results.push(check("plans-exercises"));
@@ -494,6 +497,7 @@ async function testMobileResponsiveness() {
             restBtnOverflows,
             restToggleLabel,
             exActionMinSize: Math.round(exActionMinSize),
+            workoutCardBtnOverflows,
             chartLabelOutOfBounds
           };
         })()`);
@@ -510,6 +514,7 @@ async function testMobileResponsiveness() {
           restToggleLabel: report.restToggleLabel,
           restBtnOverflows: report.restBtnOverflows,
           exActionMinSize: report.exActionMinSize,
+          workoutCardBtnOverflows: report.workoutCardBtnOverflows,
           chartLabelOutOfBounds: report.chartLabelOutOfBounds
         }));
 
@@ -524,6 +529,9 @@ async function testMobileResponsiveness() {
         }
         if (report.exActionMinSize < 44) {
           throw new Error(`Botões de ação de exercício menores que 44px em ${vp.width}x${vp.height}: ${report.exActionMinSize}px`);
+        }
+        if (report.workoutCardBtnOverflows.length) {
+          throw new Error(`Overflow de texto em .workout-card-actions em ${vp.width}x${vp.height}: ${JSON.stringify(report.workoutCardBtnOverflows)}`);
         }
         if (report.weightInputWidth < 80 || report.repsInputWidth < 80) {
           throw new Error(`Input de carga/reps estreito demais em ${vp.width}x${vp.height}: weight=${report.weightInputWidth}px reps=${report.repsInputWidth}px`);

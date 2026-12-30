@@ -260,7 +260,7 @@ export function mountPlansView(container) {
               <span class="badge plan-workout-count">${(w.exercises || []).length} ex.</span>
             </div>
             ${w.notes ? `<div class="text-xs text-muted mb-2">${esc(w.notes)}</div>` : ''}
-            <div class="btn-row">
+            <div class="btn-row workout-card-actions">
               <button type="button" class="btn btn-primary btn-sm" data-plans-action="open-exercises" data-id="${esc(w.id)}">Exercícios</button>
               <button type="button" class="btn btn-secondary btn-sm" data-plans-action="edit-workout" data-id="${esc(w.id)}">Editar</button>
               <button type="button" class="btn btn-secondary btn-sm" data-plans-action="duplicate-workout" data-id="${esc(w.id)}">Duplicar</button>

@@ -255,7 +255,7 @@ export function mountSettingsView(container) {
 
           <div class="section-label">
             <span>Cofre local (Auto-Snapshots)</span>
-            <button type="button" class="btn btn-ghost btn-sm" data-set-action="create-snapshot" style="min-height:36px;padding:4px 8px;">+ Criar ponto</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-set-action="create-snapshot">+ Criar ponto</button>
           </div>
           <div id="snapshots-list-wrap" class="snapshot-list">
             <div class="text-xs text-muted">Carregando pontos de restauração...</div>
