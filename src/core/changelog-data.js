@@ -1,5 +1,45 @@
 export const CHANGELOG_ENTRIES = Object.freeze([
   {
+    version: 'v1.7.0',
+    date: '2026-12-30',
+    previousVersion: 'v1.6.1',
+    summary: 'Adiciona Getting Started interativo com tour guiado.',
+    sections: [
+      {
+        category: 'feat',
+        items: [
+          { scope: 'onboarding', text: 'adiciona Getting Started interativo com tour guiado', hash: '17ea850' },
+          { scope: 'changelog', text: 'adicionar tela offline de histórico de atualizações', hash: '5b29933' }
+        ]
+      },
+      {
+        category: 'fix',
+        items: [
+          { scope: 'integration', text: 'ajustar botões de ajustes, ordem do E2E e teste para v1.7.0', hash: '4b4f162' },
+          { scope: 'onboarding', text: 'corrigir posicionamento e visibilidade dos botões no mobile', hash: 'c48c1fa' },
+          { scope: 'qa', text: 'ajustar ações de ficha em 320px e alvos de 44px', hash: '513b37a' },
+          { scope: 'review', text: 'melhorar largura do stepper, eixo X do gráfico, a11y e E2E mobile', hash: '7dc1181' },
+          { scope: 'review', text: 'sincronizar changelog-data no release e ajustes de revisão', hash: '69910fc' },
+          { scope: 'ui', text: 'corrige responsividade e usabilidade mobile (320px-430px)', hash: 'ecbd9e0' }
+        ]
+      },
+      {
+        category: 'maintenance',
+        items: [
+          { scope: '', text: 'Merge branch \'feat/interactive-getting-started\'', hash: '92a7dab' },
+          { scope: '', text: 'Merge branch \'feat/changelog-screen\'', hash: 'a554ec5' },
+          { scope: '', text: 'Merge branch \'fix/mobile-responsiveness\'', hash: '6a0fe85' },
+          { scope: '', text: 'Merge branch \'chore/repo-cleanup\'', hash: '862ed71' },
+          { scope: '', text: 'deixar explícito foco exclusivo mobile Android na documentação', hash: '91dfe1e' },
+          { scope: 'repo', text: 'remover documentos obsoletos, arquivos não usados e código/CSS morto', hash: '23ba741' },
+          { scope: 'e2e', text: 'adiciona auditoria de viewports mobile (320px, 360px, 390px)', hash: '5436cd1' },
+          { scope: 'changelog', text: 'cobrir dados, filtros, parser e fluxo E2E do changelog', hash: '0cfbed0' },
+          { scope: 'readme', text: 'simplificar descrição e espaçar lista de funcionalidades', hash: '4593ab1' }
+        ]
+      }
+    ]
+  },
+  {
     version: 'v1.6.1',
     date: '2026-12-30',
     previousVersion: 'v1.6.0',
@@ -76,8 +116,8 @@ export const CHANGELOG_ENTRIES = Object.freeze([
       {
         category: 'maintenance',
         items: [
-          { scope: '', text: "Merge branch 'feat/competitor-features'", hash: '6c97de2' },
-          { scope: '', text: "Merge branch 'main' into feat/competitor-features", hash: 'be7ac78' }
+          { scope: '', text: 'Merge branch \'feat/competitor-features\'', hash: '6c97de2' },
+          { scope: '', text: 'Merge branch \'main\' into feat/competitor-features', hash: 'be7ac78' }
         ]
       }
     ]

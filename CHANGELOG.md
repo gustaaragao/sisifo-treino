@@ -2,6 +2,33 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v1.7.0 (2026-12-30)
+
+> Alterações desde `v1.6.1`.
+
+### ✨ Novidades
+- **onboarding:** adiciona Getting Started interativo com tour guiado (`17ea850`)
+- **changelog:** adicionar tela offline de histórico de atualizações (`5b29933`)
+
+### 🐛 Correções
+- **integration:** ajustar botões de ajustes, ordem do E2E e teste para v1.7.0 (`4b4f162`)
+- **onboarding:** corrigir posicionamento e visibilidade dos botões no mobile (`c48c1fa`)
+- **qa:** ajustar ações de ficha em 320px e alvos de 44px (`513b37a`)
+- **review:** melhorar largura do stepper, eixo X do gráfico, a11y e E2E mobile (`7dc1181`)
+- **review:** sincronizar changelog-data no release e ajustes de revisão (`69910fc`)
+- **ui:** corrige responsividade e usabilidade mobile (320px-430px) (`ecbd9e0`)
+
+### 🔧 Manutenção e Documentação
+- Merge branch 'feat/interactive-getting-started' (`92a7dab`)
+- Merge branch 'feat/changelog-screen' (`a554ec5`)
+- Merge branch 'fix/mobile-responsiveness' (`6a0fe85`)
+- Merge branch 'chore/repo-cleanup' (`862ed71`)
+- deixar explícito foco exclusivo mobile Android na documentação (`91dfe1e`)
+- **repo:** remover documentos obsoletos, arquivos não usados e código/CSS morto (`23ba741`)
+- **e2e:** adiciona auditoria de viewports mobile (320px, 360px, 390px) (`5436cd1`)
+- **changelog:** cobrir dados, filtros, parser e fluxo E2E do changelog (`0cfbed0`)
+- **readme:** simplificar descrição e espaçar lista de funcionalidades (`4593ab1`)
+
 ## v1.6.1 (2026-12-30)
 
 > Alterações desde `v1.6.0`.
