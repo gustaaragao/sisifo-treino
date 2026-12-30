@@ -2,6 +2,26 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v1.5.0 (2026-12-30)
+
+> Alterações desde `v1.4.0`.
+
+### ✨ Novidades
+- **android:** adicionar tela acesa no treino, notificação de descanso em segundo plano, haptics e CSV (`ff23fa6`)
+- **tracking:** adicionar peso e medidas corporais, força relativa e importação CSV (`3830db0`)
+- **analytics:** adicionar 1RM estimado, quadro de PRs, calendário mensal e streak semanal (`6391779`)
+- **analytics:** adicionar volume semanal por grupo muscular com heatmap interativo (`fb38807`)
+- **workout:** adicionar RIR/RPE, notas fixadas, referência por série e sugestão de progressão (`bb3c3b1`)
+- **workout:** adicionar calculadora de anilhas e flexibilidade no treino ativo (`b8bba20`)
+- **workout:** adicionar tipos de série (W/D/F), gerador de aquecimento e timer persistente (`ec134fc`)
+
+### 🐛 Correções
+- **review:** corrigir achados das revisões Web e Android antes do merge (`c06ef53`)
+
+### 🔧 Manutenção e Documentação
+- Merge branch 'feat/competitor-features' (`6c97de2`)
+- Merge branch 'main' into feat/competitor-features (`be7ac78`)
+
 ## v1.4.0 (2026-12-30)
 
 > Alterações desde `v1.3.0`.
