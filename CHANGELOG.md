@@ -2,6 +2,13 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v1.3.0 (2026-12-30)
+
+> Alterações desde `v1.2.0`.
+
+### ✨ Novidades
+- **plans:** migrar ficha salva v1 para PPL + Upper/Lower 5x e exibir dias de descanso (`6f21c1b`)
+
 ## v1.2.0 (2026-12-30)
 
 > Alterações desde `v1.1.2`.
