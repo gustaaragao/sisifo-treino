@@ -1,5 +1,7 @@
 # Build do APK Android (100% Offline), CI/CD e Releases
 
+> **Entregável principal:** o Sísifo Treino é um aplicativo **exclusivamente mobile Android** (`com.sisifo.treino`, APK 100% offline), sem hospedagem web nem versão desktop. O arquivo `sisifo-treino-offline.html` publicado nas Releases é apenas um artefato secundário de contingência.
+
 ## 1. Como funciona o APK Android 100% Offline (`com.sisifo.treino`)
 
 O aplicativo Android em `android/` usa **WebView nativa + `androidx.webkit.WebViewAssetLoader`** servindo o bundle compilado (`dist/`) diretamente de dentro do próprio APK (`assets/www/`):
@@ -10,7 +12,8 @@ O aplicativo Android em `android/` usa **WebView nativa + `androidx.webkit.WebVi
 - **Ponte nativa (`window.SisifoAndroid`):**
   - Compartilhamento nativo de backups JSON/CSV (Google Drive, WhatsApp, Arquivos) via `FileProvider` + `Intent.ACTION_SEND`.
   - Salvamento direto em arquivo (`Intent.ACTION_CREATE_DOCUMENT`) e importação via seletor nativo (`Intent.ACTION_OPEN_DOCUMENT`).
-  - Vibração nativa do aparelho (`Vibrator` / `VibrationEffect`) ao fim do descanso.
+  - Vibração e feedback tátil nativos (`vibrate`, `haptic`), manutenção de tela ligada (`setKeepScreenOn`) e alertas de descanso em segundo plano (`scheduleRestAlert`/`cancelRestAlert` via `AlarmManager` + `RestAlertReceiver`).
+  - Atualização automática via GitHub Releases (`checkAppUpdate`/`downloadAndInstallUpdate`).
   - Botão **Voltar** do Android fecha modais/subtelas antes de minimizar o app.
 - **Sem cache obsoleto de Service Worker:** ao rodar dentro do APK, o registro de Service Worker é pulado automaticamente, garantindo que instalar uma nova versão do APK carregue na hora os novos arquivos preservando 100% dos dados em `IndexedDB` e `localStorage`.
 
@@ -32,7 +35,7 @@ O repositório possui o pipeline unificado em `.github/workflows/release.yml` (q
    - Embute `dist/` em `android/app/src/main/assets/www/`, compila com Gradle 8.7 + Android SDK 34 e assina o APK com `zipalign` + `apksigner`.
    - Cria a **GitHub Release `vX.Y.Z`** com changelog categorizado e os arquivos prontos para download:
      - `sisifo-treino-vX.Y.Z.apk` e `sisifo-treino.apk` *(link fixo para a última versão: `https://github.com/gustaaragao/sisifo-treino/releases/latest/download/sisifo-treino.apk`)*
-     - `sisifo-treino-offline-vX.Y.Z.html` e `sisifo-treino-offline.html`
+     - `sisifo-treino-offline-vX.Y.Z.html` e `sisifo-treino-offline.html` *(cópia secundária de contingência)*
      - `SHA256SUMS.txt`
 
 ### Pré-visualizar a próxima release localmente

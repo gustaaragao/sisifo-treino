@@ -276,12 +276,6 @@
   color: var(--text-muted);
 }
 
-.empty-state-icon {
-  font-size: 2.4rem;
-  margin-bottom: 8px;
-  display: block;
-}
-
 .empty-state h3 {
   margin: 0 0 6px;
   color: var(--text);
@@ -1354,19 +1348,6 @@
   border-radius: var(--radius-sm);
   background: var(--bg-input);
   border: 1px solid var(--border);
-}
-
-.install-promo-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-  margin-bottom: 14px;
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, rgba(212, 212, 216, 0.14), var(--bg-elevated));
-  border: 1px solid var(--primary-border);
-  box-shadow: var(--shadow-card);
 }
 
 /* === Tipos de série (W/D/F), barra de ações do exercício e presets === */

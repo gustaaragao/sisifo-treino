@@ -1,6 +1,6 @@
 # Modelo de Dados e Invariantes — Sísifo Treino
 
-Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/state`) e espelhado em `localStorage` (`sisifo_treino_state_v1`, com leitura legada de `meus_treinos_app_state_v1`).
+Este documento descreve o esquema persistido **localmente no celular Android** (WebView do aplicativo exclusivamente mobile `com.sisifo.treino`) no `IndexedDB` (`SisifoTreinoDB/kv/state`) e espelhado em `localStorage` (`sisifo_treino_state_v1`, com leitura legada de `meus_treinos_app_state_v1`), com portabilidade via backup JSON/CSV.
 
 ## 1. Estrutura Raiz (`AppState`)
 
@@ -58,7 +58,7 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
 - `notes` (`string`): observações específicas.
 
 ### Catálogo Embutido vs. `exerciseLibrary`
-- O catálogo curado (~82 exercícios em PT-BR com instruções passo a passo, dicas técnicas, grupos musculares, equipamento e padrão de animação SVG `movementId`) reside como constante estática read-only em `src/core/exercise-catalog.js`. Ele **não** é duplicado em `IndexedDB`/`localStorage` nem nos backups JSON.
+- O catálogo curado (84 exercícios em PT-BR com instruções passo a passo, dicas técnicas, grupos musculares, equipamento e padrão de animação SVG `movementId`) reside como constante estática read-only em `src/core/exercise-catalog.js`. Ele **não** é duplicado em `IndexedDB`/`localStorage` nem nos backups JSON.
 - `state.exerciseLibrary` persiste apenas exercícios usados/customizados pelo usuário e suas preferências (`defaultRest`, `type`, `durationUnit`, `pinnedNote` para notas fixas permanentes entre treinos e metadados opcionais). Em tempo de execução, `getMergedExerciseLibrary()` e `resolveExerciseMetadata()` (`src/utils/catalog-query.js`) combinam os dois sem quebrar históricos ou backups v1.
 
 ### `BodyMetricEntry` (Peso corporal e medidas biométricas)
