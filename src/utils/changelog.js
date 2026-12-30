@@ -200,12 +200,13 @@ export function parseChangelogMarkdown(markdown) {
     const line = rawLine.trim();
     if (!line) continue;
 
-    const releaseMatch = line.match(/^##\s+(v?\d+\.\d+\.\d+(?:[+-][0-9A-Za-z.-]+)?)(?:\s+\((\d{4}-\d{2}-\d{2})\))?\s*$/);
+    const releaseMatch = line.match(/^##\s+(v?\d+\.\d+\.\d+(?:[+-][0-9A-Za-z.-]+)?)(?:\s+\((\d{4}-\d{2}-\d{2})\))?\s*$/i);
     if (releaseMatch) {
       finalizeEntry();
       const rawVer = releaseMatch[1];
+      const version = /^v/i.test(rawVer) ? rawVer.replace(/^V/, 'v') : `v${rawVer}`;
       currentEntry = {
-        version: rawVer.startsWith('v') || rawVer.startsWith('V') ? rawVer : `v${rawVer}`,
+        version,
         date: releaseMatch[2] || '',
         previousVersion: null,
         summary: '',

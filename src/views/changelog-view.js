@@ -114,7 +114,7 @@ export function mountChangelogView(container) {
   container.innerHTML = `
     <header class="page-header changelog-header">
       <div class="changelog-header-lead">
-        <button type="button" class="btn-icon" data-cl-action="back" aria-label="Voltar">←</button>
+        <button type="button" class="btn-icon" data-cl-action="back" aria-label="Voltar"><span aria-hidden="true">←</span></button>
         <div class="changelog-header-text">
           <h1 class="page-title">Histórico de Atualizações</h1>
           <p class="page-subtitle tabular" id="changelog-subtitle">${esc(renderSubtitleText(installedVersion))}</p>
@@ -253,6 +253,7 @@ export function mountChangelogView(container) {
       if (searchInput) searchInput.value = '';
       syncChipStates();
       updateListOnly();
+      searchInput?.focus();
     }
   };
 

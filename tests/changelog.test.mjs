@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { applyReleaseVersionFiles } from '../scripts/release-notes.mjs';
 import { CHANGELOG_ENTRIES } from '../src/core/changelog-data.js';
 import {
   CHANGELOG_CATEGORIES,
@@ -195,4 +197,87 @@ test('countChangelogItems e formatChangelogDate lidam com casos válidos e vazio
   assert.equal(countChangelogItems(CHANGELOG_ENTRIES[0]), 2);
   assert.equal(formatChangelogDate('2026-12-30'), '30/12/2026');
   assert.equal(formatChangelogDate(''), '—');
+});
+
+test('applyReleaseVersionFiles sincroniza package.json, CHANGELOG.md e src/core/changelog-data.js sem emojis', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sisifo-changelog-sync-'));
+  try {
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ name: 'sisifo-treino', version: '1.6.1', type: 'module' }, null, 2) + '\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'CHANGELOG.md'),
+      [
+        '# Changelog — Sísifo Treino',
+        '',
+        'Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.',
+        '',
+        '## v1.6.1 (2026-12-30)',
+        '',
+        '> Alterações desde `v1.6.0`.',
+        '',
+        '### 🔧 Manutenção e Documentação',
+        '- ajuste de CI (`113b3e6`)',
+        ''
+      ].join('\n'),
+      'utf8'
+    );
+    const dataDir = path.join(tmpDir, 'src', 'core');
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dataDir, 'changelog-data.js'),
+      `export const CHANGELOG_ENTRIES = Object.freeze([
+  {
+    version: 'v1.6.1',
+    date: '2026-12-30',
+    previousVersion: 'v1.6.0',
+    summary: 'Resumo customizado preservado.',
+    sections: [
+      {
+        category: 'maintenance',
+        items: [{ scope: '', text: 'ajuste de CI', hash: '113b3e6' }]
+      }
+    ]
+  }
+]);
+`,
+      'utf8'
+    );
+
+    applyReleaseVersionFiles({
+      nextVersion: '1.7.0',
+      notes: [
+        '## v1.7.0 (2027-01-10)',
+        '',
+        '> Alterações desde `v1.6.1`.',
+        '',
+        '### ✨ Novidades',
+        '- **changelog:** 🚀 nova tela offline com busca (`a1b2c3d`)',
+        ''
+      ].join('\n')
+    }, tmpDir);
+
+    const updatedPkg = JSON.parse(fs.readFileSync(path.join(tmpDir, 'package.json'), 'utf8'));
+    assert.equal(updatedPkg.version, '1.7.0');
+
+    const updatedMd = fs.readFileSync(path.join(tmpDir, 'CHANGELOG.md'), 'utf8');
+    const mdVersions = Array.from(updatedMd.matchAll(/^##\s+(v\d+\.\d+\.\d+)\b/gm)).map((m) => m[1]);
+    assert.deepEqual(mdVersions, ['v1.7.0', 'v1.6.1']);
+
+    const dataUrl = `${pathToFileURL(path.join(dataDir, 'changelog-data.js')).href}?t=${Date.now()}`;
+    const { CHANGELOG_ENTRIES: synced } = await import(dataUrl);
+    assert.deepEqual(synced.map((e) => e.version), mdVersions);
+    assert.equal(synced[0].previousVersion, 'v1.6.1');
+    assert.equal(synced[0].sections[0].category, 'feat');
+    assert.equal(synced[0].sections[0].items[0].scope, 'changelog');
+    assert.equal(synced[0].sections[0].items[0].text, 'nova tela offline com busca');
+    assert.equal(synced[0].summary, 'Nova tela offline com busca.');
+    assert.ok(!EMOJI_RE.test(synced[0].summary));
+    assert.ok(!EMOJI_RE.test(synced[0].sections[0].items[0].text));
+    assert.equal(synced[1].summary, 'Resumo customizado preservado.');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
