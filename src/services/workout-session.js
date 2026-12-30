@@ -66,6 +66,7 @@ export function createSessionExerciseFromTemplate(ex, { sessions = store.state.s
         weight: 0,
         reps: 0,
         duration: prevSet ? Number(prevSet.duration) || defaultDur : defaultDur,
+        rir: null,
         completed: false,
         prWeight: false,
         prReps: false,
@@ -80,6 +81,7 @@ export function createSessionExerciseFromTemplate(ex, { sessions = store.state.s
         weight: prevWeight,
         reps: prevReps,
         duration: 0,
+        rir: null,
         completed: false,
         prWeight: false,
         prReps: false,
@@ -349,10 +351,45 @@ export function setExerciseSetType(exIdx, setIdx, nextType) {
   if (!ex || !st) return null;
 
   st.setType = normalizeSetType(nextType);
+  if (st.setType === 'warmup') st.rir = null;
   const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id);
   Object.assign(st, pr);
   store.persist({ render: true });
   return st.setType;
+}
+
+export function setExerciseSetRir(exIdx, setIdx, rirValue) {
+  const sess = store.state.activeSession;
+  const st = sess?.exercises?.[exIdx]?.sets?.[setIdx];
+  if (!st) return false;
+  st.rir = (rirValue === null || rirValue === undefined || rirValue === '')
+    ? null
+    : Math.max(0, Math.min(5, roundClean(Number(rirValue))));
+  store.persist({ render: true });
+  return true;
+}
+
+export function applyProgressionSuggestion(exIdx, { weight, reps } = {}) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  if (!ex || ex.type === 'timed') return 0;
+
+  let updated = 0;
+  for (const st of ex.sets) {
+    if (st.completed || isWarmupSet(st)) continue;
+    if (weight !== undefined && weight !== null) {
+      st.weight = Math.max(0, roundClean(Number(weight) || 0));
+    }
+    if (reps !== undefined && reps !== null && Number(reps) > 0) {
+      st.reps = Math.max(1, Math.floor(Number(reps)));
+    }
+    const pr = evaluateSetPR(store.state.sessions, ex, st, sess.unit, sess.id);
+    Object.assign(st, pr);
+    updated += 1;
+  }
+
+  if (updated > 0) store.persist({ render: true });
+  return updated;
 }
 
 export function insertWarmupSetsForExercise(exIdx) {
@@ -444,6 +481,7 @@ export function addSetToExercise(exIdx) {
     weight: last ? last.weight : 0,
     reps: last ? last.reps : 10,
     duration: last ? last.duration : (ex.durationUnit === 'min' ? 20 : 45),
+    rir: null,
     completed: false,
     prWeight: false,
     prReps: false,

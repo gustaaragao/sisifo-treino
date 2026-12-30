@@ -1,4 +1,4 @@
-import { DAY_NAMES_SHORT, REST_PRESETS, SET_TYPE_META, WEIGHT_STEP_OPTIONS } from '../core/constants.js';
+import { DAY_NAMES_SHORT, REST_PRESETS, RIR_OPTIONS, SET_TYPE_META, WEIGHT_STEP_OPTIONS } from '../core/constants.js';
 import { store } from '../core/store.js';
 import { renderExerciseCard, renderPRBadges } from '../components/exercise-card.js';
 import { getModal } from '../components/modal-dialog.js';
@@ -10,6 +10,7 @@ import { restTimer } from '../services/rest-timer.js';
 import {
   addExerciseToActiveSession,
   addSetToExercise,
+  applyProgressionSuggestion,
   applyWeightToExerciseSets,
   commitFinishedSession,
   copySetValuesToPending,
@@ -21,6 +22,7 @@ import {
   removeExerciseFromActiveSession,
   removeSetFromExercise,
   replaceExerciseInActiveSession,
+  setExerciseSetRir,
   setExerciseSetType,
   startEmptySession,
   stepSetField,
@@ -62,6 +64,101 @@ function updateLiveBadges(container, exIdx, setIdx) {
   const volBadge = container.querySelector('#active-vol-badge');
   if (setsBadge) setsBadge.textContent = `${stats.completedSets}/${stats.totalSets} séries`;
   if (volBadge) volBadge.textContent = formatVolume(stats.totalVolume, sess.unit);
+}
+
+function openSetRirModal(exIdx, setIdx) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  const st = ex?.sets?.[setIdx];
+  if (!ex || !st) return;
+
+  const scale = store.state.settings.effortScale || 'rir';
+  const current = st.rir !== undefined && st.rir !== null ? Number(st.rir) : null;
+  const modal = getModal();
+
+  modal.open(`
+    <div class="modal-header">
+      <h2 class="modal-title">${scale === 'rpe' ? 'Esforço (RPE)' : 'Repetições na reserva (RIR)'}</h2>
+      <button type="button" class="btn-icon" data-modal-action="close" aria-label="Fechar">✕</button>
+    </div>
+    <p class="text-xs text-muted mb-3">Registre quão perto da falha muscular você chegou nesta série.</p>
+    <div class="set-type-sheet-list">
+      ${RIR_OPTIONS.map((opt) => {
+        const isActive = current !== null && Math.abs(current - opt.rir) < 0.01;
+        const primaryLabel = scale === 'rpe' ? `RPE ${formatNumber(opt.rpe, 1)}` : opt.label;
+        const secondaryLabel = scale === 'rpe' ? opt.label : `RPE ${formatNumber(opt.rpe, 1)}`;
+        return `
+          <button type="button" class="set-type-option ${isActive ? 'active' : ''}" data-pick-rir="${opt.rir}">
+            <span class="effort-pill ${isActive ? 'filled' : ''}">${esc(primaryLabel)}</span>
+            <span style="min-width:0;flex:1;text-align:left;">
+              <strong style="display:block;font-size:0.9rem;">${esc(opt.desc)}</strong>
+              <span class="text-xs text-muted">Equivalente a ${esc(secondaryLabel)}</span>
+            </span>
+          </button>
+        `;
+      }).join('')}
+    </div>
+    ${current !== null ? `
+      <div class="mt-3">
+        <button type="button" class="btn btn-secondary btn-block btn-sm" data-pick-rir="clear">Limpar marcação</button>
+      </div>
+    ` : ''}
+  `, {
+    onMount(sheet) {
+      sheet.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-rir]');
+        if (!btn) return;
+        const raw = btn.dataset.pickRir;
+        setExerciseSetRir(exIdx, setIdx, raw === 'clear' ? null : Number(raw));
+        modal.close();
+      });
+    }
+  });
+}
+
+function openPinnedNoteModal(exIdx) {
+  const sess = store.state.activeSession;
+  const ex = sess?.exercises?.[exIdx];
+  if (!ex) return;
+
+  const currentNote = store.getExercisePinnedNote(ex.name);
+  const modal = getModal();
+
+  modal.open(`
+    <div class="modal-header">
+      <div>
+        <h2 class="modal-title">Nota fixa do exercício</h2>
+        <div class="text-xs text-muted">${esc(ex.name)}</div>
+      </div>
+      <button type="button" class="btn-icon" data-modal-action="close" aria-label="Fechar">✕</button>
+    </div>
+    <p class="text-xs text-muted mb-3">
+      Esta nota fica salva permanentemente para <strong>${esc(ex.name)}</strong> e aparece em todos os seus treinos futuros (ideal para regulagem de banco, altura do pino e dicas de execução).
+    </p>
+    <div class="field">
+      <label for="pinned-note-input">Nota permanente</label>
+      <textarea id="pinned-note-input" class="textarea" placeholder="Ex.: Banco no furo 4 · polia na altura do ombro · pegada neutra...">${esc(currentNote)}</textarea>
+    </div>
+    <div class="btn-row">
+      ${currentNote ? '<button type="button" class="btn btn-danger btn-sm" id="btn-clear-pinned">Remover</button>' : ''}
+      <button type="button" class="btn btn-secondary btn-sm" data-modal-action="close">Cancelar</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-save-pinned">Salvar nota</button>
+    </div>
+  `, {
+    onMount(sheet) {
+      const ta = sheet.querySelector('#pinned-note-input');
+      sheet.querySelector('#btn-save-pinned')?.addEventListener('click', () => {
+        store.setExercisePinnedNote(ex, ta?.value || '');
+        modal.close();
+        showToast('Nota fixa salva!');
+      });
+      sheet.querySelector('#btn-clear-pinned')?.addEventListener('click', () => {
+        store.setExercisePinnedNote(ex, '');
+        modal.close();
+        showToast('Nota fixa removida.');
+      });
+    }
+  });
 }
 
 function openSetTypeModal(exIdx, setIdx) {
@@ -478,7 +575,8 @@ export function mountWorkoutView(container) {
       sessions: store.state.sessions,
       session: sess,
       step,
-      exerciseLibrary: store.state.exerciseLibrary
+      exerciseLibrary: store.state.exerciseLibrary,
+      effortScale: store.state.settings.effortScale || 'rir'
     })).join('') : `
       <section class="card">
         <div class="empty-state" style="padding:20px 10px;">
@@ -520,6 +618,20 @@ export function mountWorkoutView(container) {
       store.persist({ render: true });
     } else if (action === 'pick-set-type') {
       openSetTypeModal(Number(btn.dataset.ex), Number(btn.dataset.set));
+    } else if (action === 'pick-set-rir') {
+      openSetRirModal(Number(btn.dataset.ex), Number(btn.dataset.set));
+    } else if (action === 'edit-pinned-note') {
+      openPinnedNoteModal(Number(btn.dataset.ex));
+    } else if (action === 'apply-progression') {
+      const exIdx = Number(btn.dataset.ex);
+      const weight = Number(btn.dataset.weight);
+      const reps = Number(btn.dataset.reps);
+      const count = applyProgressionSuggestion(exIdx, { weight, reps });
+      if (count > 0) {
+        showToast(`Meta aplicada (${formatNumber(weight)} ${sess.unit} × ${reps}) em ${count} série(s)!`);
+      } else {
+        showToast('Nenhuma série pendente para aplicar.', true);
+      }
     } else if (action === 'generate-warmup') {
       const res = insertWarmupSetsForExercise(Number(btn.dataset.ex));
       if (res.added > 0) {

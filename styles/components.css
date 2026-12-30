@@ -1567,3 +1567,104 @@
 }
 
 .plate-breakdown-text strong { color: var(--text); }
+
+/* === RIR/RPE, Notas Fixas, Referência Anterior e Sobrecarga Progressiva === */
+.effort-pill {
+  min-height: 44px;
+  min-width: 48px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.effort-pill:hover { background: var(--bg-surface-hover); color: var(--text); }
+
+.effort-pill.filled {
+  border-style: solid;
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+  color: #fafafa;
+}
+
+.set-prev-hint {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-subtle);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.pinned-note-banner {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(212, 212, 216, 0.07);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.38;
+}
+
+.pinned-note-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-right: 6px;
+}
+
+.pinned-note-add-btn {
+  margin-top: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--text-subtle);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.pinned-note-add-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.progression-banner {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.progression-banner.progression-up {
+  border-color: var(--primary-border);
+  background: linear-gradient(135deg, rgba(212, 212, 216, 0.12), var(--bg-input));
+}
+
+.progression-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 2px;
+}

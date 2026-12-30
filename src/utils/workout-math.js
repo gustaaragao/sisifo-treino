@@ -34,6 +34,89 @@ export function getDefaultTargetNumber(repsStr, fallback = 10) {
   return match ? Number(match[0]) : fallback;
 }
 
+export function parseRepsTargetRange(repsStr) {
+  const str = String(repsStr || '').trim();
+  const rangeMatch = str.match(/(\d+)\s*[-–aA]\s*(\d+)/);
+  if (rangeMatch) {
+    const a = Number(rangeMatch[1]);
+    const b = Number(rangeMatch[2]);
+    if (a > 0 && b > 0) return { min: Math.min(a, b), max: Math.max(a, b) };
+  }
+  const singleMatch = str.match(/(\d+)/);
+  if (singleMatch) {
+    const n = Number(singleMatch[1]);
+    if (n > 0) return { min: n, max: n };
+  }
+  return null;
+}
+
+export function formatEffortLabel(rir, scale = 'rir') {
+  if (scale === 'off' || rir === null || rir === undefined || rir === '') return '';
+  const num = Number(rir);
+  if (!Number.isFinite(num) || num < 0) return '';
+  if (scale === 'rpe') {
+    const rpe = Math.max(5, Math.min(10, roundClean(10 - num)));
+    return `RPE ${formatNumber(rpe, 1)}`;
+  }
+  return num >= 4 ? 'RIR 4+' : `RIR ${formatNumber(num, 1)}`;
+}
+
+export function computeProgressionTarget(exercise, history, { weightStep = 2.5, unit = 'kg' } = {}) {
+  if (!exercise || exercise.type === 'timed' || !history || !history.completedSets?.length) {
+    return null;
+  }
+
+  const workingSets = history.completedSets.filter((st) => !isWarmupSet(st));
+  if (!workingSets.length) return null;
+
+  const range = parseRepsTargetRange(exercise.repsTarget || exercise.reps);
+  const converted = workingSets.map((st) => ({
+    weight: convertWeight(st.weight, history.unit || 'kg', unit),
+    reps: Number(st.reps) || 0,
+    rir: st.rir !== undefined && st.rir !== null ? Number(st.rir) : null
+  }));
+
+  const maxWeight = Math.max(...converted.map((s) => s.weight));
+  const step = Math.max(0.5, Number(weightStep) || 2.5);
+
+  if (maxWeight <= 0) {
+    const minReps = Math.min(...converted.map((s) => s.reps));
+    return {
+      action: 'add_reps',
+      suggestedWeight: 0,
+      suggestedReps: minReps + 1,
+      targetRange: range,
+      message: `Peso corporal · busque ${minReps + 1} reps (+1 rep)`
+    };
+  }
+
+  const atTopWeight = converted.filter((s) => s.weight >= maxWeight - 0.01);
+  const allHitCeiling = range
+    ? atTopWeight.every((s) => s.reps >= range.max)
+    : false;
+
+  if (allHitCeiling && range) {
+    const nextWeight = roundClean(maxWeight + step);
+    return {
+      action: 'increase_weight',
+      suggestedWeight: nextWeight,
+      suggestedReps: range.min,
+      targetRange: range,
+      message: `Topo (${range.max} reps) atingido · subir para ${formatNumber(nextWeight)} ${unit} × ${range.min}`
+    };
+  }
+
+  const minRepsAtTop = Math.min(...atTopWeight.map((s) => s.reps));
+  const nextReps = range ? Math.min(range.max, minRepsAtTop + 1) : minRepsAtTop + 1;
+  return {
+    action: 'add_reps',
+    suggestedWeight: maxWeight,
+    suggestedReps: nextReps,
+    targetRange: range,
+    message: `Manter ${formatNumber(maxWeight)} ${unit} · tentar ${nextReps} reps (+1 rep)`
+  };
+}
+
 export function getWeekBounds(offsetWeeks = 0, referenceDate = new Date()) {
   const day = referenceDate.getDay();
   const diffToMonday = day === 0 ? -6 : 1 - day;

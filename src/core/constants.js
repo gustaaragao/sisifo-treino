@@ -15,6 +15,15 @@ export const KG_TO_LB = 2.2046226218;
 export const WEIGHT_STEP_OPTIONS = Object.freeze([0.5, 1, 2, 2.5, 5]);
 export const REST_PRESETS = Object.freeze([0, 45, 60, 90, 120, 150, 180]);
 
+export const RIR_OPTIONS = Object.freeze([
+  { rir: 0, label: 'RIR 0', rpe: 10, desc: 'Falha total (0 reps na reserva)' },
+  { rir: 0.5, label: 'RIR 0,5', rpe: 9.5, desc: 'Talvez mais 1 rep / quase falha' },
+  { rir: 1, label: 'RIR 1', rpe: 9, desc: '1 rep na reserva (muito pesado)' },
+  { rir: 2, label: 'RIR 2', rpe: 8, desc: '2 reps na reserva (ideal hipertrofia)' },
+  { rir: 3, label: 'RIR 3', rpe: 7, desc: '3 reps na reserva (moderado-alto)' },
+  { rir: 4, label: 'RIR 4+', rpe: 6, desc: '4 ou mais reps na reserva (leve)' }
+]);
+
 export const SET_TYPES = Object.freeze({
   NORMAL: 'normal',
   WARMUP: 'warmup',

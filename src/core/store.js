@@ -160,6 +160,11 @@ class AppStore {
       entry.secondaryMuscles = ex.secondaryMuscles;
     }
     if (ex.equipment) entry.equipment = ex.equipment;
+    if (typeof ex.pinnedNote === 'string') {
+      const cleaned = ex.pinnedNote.trim();
+      if (cleaned) entry.pinnedNote = cleaned;
+      else delete entry.pinnedNote;
+    }
 
     if (idx >= 0) {
       this.state.exerciseLibrary[idx] = entry;
@@ -167,6 +172,23 @@ class AppStore {
       this.state.exerciseLibrary.push(entry);
       this.state.exerciseLibrary.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     }
+  }
+
+  getExercisePinnedNote(exerciseName) {
+    const key = (exerciseName || '').trim().toLowerCase();
+    if (!key) return '';
+    const item = this.state.exerciseLibrary.find((entry) => (entry.name || '').trim().toLowerCase() === key);
+    return item?.pinnedNote || '';
+  }
+
+  setExercisePinnedNote(exerciseOrName, noteText) {
+    const ex = typeof exerciseOrName === 'string' ? { name: exerciseOrName } : (exerciseOrName || {});
+    const name = (ex.name || '').trim();
+    if (!name) return '';
+    const cleaned = String(noteText || '').trim();
+    this.registerExerciseInLibrary({ ...ex, name, pinnedNote: cleaned });
+    this.persist({ render: true });
+    return cleaned;
   }
 
   async resetAll() {

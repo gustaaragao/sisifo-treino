@@ -1,8 +1,11 @@
 import { SET_TYPE_META } from '../core/constants.js';
 import { isStopwatchRunning } from '../services/workout-session.js';
 import { formatExerciseMetaLine, resolveExerciseMetadata } from '../utils/catalog-query.js';
-import { esc } from '../utils/format.js';
+import { esc, formatExerciseDuration, formatNumber } from '../utils/format.js';
 import {
+  computeProgressionTarget,
+  convertWeight,
+  formatEffortLabel,
   formatLastTimeSummary,
   getLastExerciseHistory,
   isWarmupSet,
@@ -34,10 +37,40 @@ function renderSetTypeButton(exIdx, setIdx, setObj, workingNumber) {
   `;
 }
 
-function renderSetRow(ex, exIdx, st, setIdx, { unit, step, workingNumber }) {
+function formatPrevSetHint(ex, prevSet, prevUnit, displayUnit) {
+  if (!prevSet) return '';
+  if (ex.type === 'timed') {
+    return `Ant: ${formatExerciseDuration(prevSet.duration, ex.durationUnit)}`;
+  }
+  const w = convertWeight(prevSet.weight, prevUnit || displayUnit, displayUnit);
+  if (w > 0) return `Ant: ${formatNumber(w)}×${prevSet.reps}`;
+  return `Ant: ${prevSet.reps} reps`;
+}
+
+function renderEffortButton(exIdx, setIdx, setObj, effortScale) {
+  if (effortScale === 'off' || isWarmupSet(setObj)) return '';
+  const hasVal = setObj.rir !== null && setObj.rir !== undefined && setObj.rir !== '';
+  const label = hasVal
+    ? formatEffortLabel(setObj.rir, effortScale)
+    : (effortScale === 'rpe' ? 'RPE' : 'RIR');
+  return `
+    <button type="button"
+            class="effort-pill ${hasVal ? 'filled' : ''}"
+            data-action="pick-set-rir"
+            data-ex="${exIdx}"
+            data-set="${setIdx}"
+            aria-label="Definir ${effortScale === 'rpe' ? 'RPE' : 'RIR'} da série ${setIdx + 1}">
+      ${esc(label)}
+    </button>
+  `;
+}
+
+function renderSetRow(ex, exIdx, st, setIdx, { unit, step, workingNumber, prevSet, prevUnit, effortScale }) {
   const prBadges = renderPRBadges(st);
   const type = normalizeSetType(st.setType);
   const typeBtn = renderSetTypeButton(exIdx, setIdx, st, workingNumber);
+  const prevHint = !isWarmupSet(st) ? formatPrevSetHint(ex, prevSet, prevUnit, unit) : '';
+  const effortBtn = ex.type !== 'timed' ? renderEffortButton(exIdx, setIdx, st, effortScale) : '';
 
   if (ex.type === 'timed') {
     const durStep = ex.durationUnit === 'min' ? 1 : 5;
@@ -47,6 +80,7 @@ function renderSetRow(ex, exIdx, st, setIdx, { unit, step, workingNumber }) {
         <div class="set-row-top">
           <div class="set-label">
             ${typeBtn}
+            ${prevHint ? `<span class="set-prev-hint tabular">${esc(prevHint)}</span>` : ''}
             <span data-pr-slot="${exIdx}-${setIdx}">${prBadges}</span>
           </div>
           <button type="button" class="remove-set-btn" data-action="remove-set" data-ex="${exIdx}" data-set="${setIdx}" aria-label="Remover série ${setIdx + 1}">✕</button>
@@ -76,6 +110,8 @@ function renderSetRow(ex, exIdx, st, setIdx, { unit, step, workingNumber }) {
       <div class="set-row-top">
         <div class="set-label">
           ${typeBtn}
+          ${effortBtn}
+          ${prevHint ? `<span class="set-prev-hint tabular">${esc(prevHint)}</span>` : ''}
           <span data-pr-slot="${exIdx}-${setIdx}">${prBadges}</span>
         </div>
         <button type="button" class="remove-set-btn" data-action="remove-set" data-ex="${exIdx}" data-set="${setIdx}" aria-label="Remover série ${setIdx + 1}">✕</button>
@@ -107,7 +143,7 @@ function renderSetRow(ex, exIdx, st, setIdx, { unit, step, workingNumber }) {
   `;
 }
 
-export function renderExerciseCard(ex, exIdx, { sessions, session, step, exerciseLibrary = [] }) {
+export function renderExerciseCard(ex, exIdx, { sessions, session, step, exerciseLibrary = [], effortScale = 'rir' }) {
   const isOpen = session.expandedIndex === exIdx;
   const workingSets = ex.sets.filter((s) => !isWarmupSet(s));
   const doneCount = workingSets.filter((s) => s.completed).length;
@@ -118,23 +154,70 @@ export function renderExerciseCard(ex, exIdx, { sessions, session, step, exercis
   const history = getLastExerciseHistory(sessions, ex.name, session.id);
   const metaLine = formatExerciseMetaLine(resolveExerciseMetadata(ex, exerciseLibrary));
 
+  const libEntry = exerciseLibrary.find((item) => (item.name || '').trim().toLowerCase() === (ex.name || '').trim().toLowerCase());
+  const pinnedNote = libEntry?.pinnedNote || '';
+  const progression = isOpen && !allDone
+    ? computeProgressionTarget(ex, history, { weightStep: step, unit: session.unit })
+    : null;
+
   let workingSeq = 0;
   const rowsHtml = isOpen
     ? ex.sets.map((st, setIdx) => {
-      if (!isWarmupSet(st)) workingSeq += 1;
+      let prevSet = null;
+      if (!isWarmupSet(st)) {
+        const wIdx = workingSeq;
+        workingSeq += 1;
+        prevSet = history?.completedSets?.[wIdx] || null;
+      }
       return renderSetRow(ex, exIdx, st, setIdx, {
         unit: session.unit,
         step,
-        workingNumber: workingSeq
+        workingNumber: workingSeq,
+        prevSet,
+        prevUnit: history?.unit || session.unit,
+        effortScale
       });
     }).join('')
     : '';
 
   const restLabel = ex.rest > 0 ? `${ex.rest}s` : 'Off';
 
+  const pinnedBannerHtml = pinnedNote ? `
+    <div class="pinned-note-banner">
+      <div style="min-width:0;flex:1;">
+        <span class="pinned-note-tag">📌 Nota fixa</span>
+        <span class="text-sm">${esc(pinnedNote)}</span>
+      </div>
+      <button type="button" class="btn-icon" data-action="edit-pinned-note" data-ex="${exIdx}" aria-label="Editar nota fixa">✎</button>
+    </div>
+  ` : `
+    <button type="button" class="pinned-note-add-btn" data-action="edit-pinned-note" data-ex="${exIdx}">
+      📌 Fixar nota permanente (banco, pino, pegada...)
+    </button>
+  `;
+
+  const progressionHtml = progression ? `
+    <div class="progression-banner ${progression.action === 'increase_weight' ? 'progression-up' : ''}">
+      <div style="min-width:0;flex:1;">
+        <div class="progression-title">${progression.action === 'increase_weight' ? '↑ Sobrecarga progressiva' : '→ Próxima meta'}</div>
+        <div class="text-xs text-muted tabular">${esc(progression.message)}</div>
+      </div>
+      <button type="button"
+              class="btn btn-secondary btn-sm"
+              data-action="apply-progression"
+              data-ex="${exIdx}"
+              data-weight="${esc(progression.suggestedWeight)}"
+              data-reps="${esc(progression.suggestedReps)}">
+        Aplicar
+      </button>
+    </div>
+  ` : '';
+
   const bodyHtml = isOpen ? `
     <div class="exercise-card-body">
+      ${pinnedBannerHtml}
       <div class="last-time-box">${formatLastTimeSummary(history, session.unit)}</div>
+      ${progressionHtml}
       ${rowsHtml}
       <div class="exercise-actions-bar mt-2 mb-3">
         <button type="button" class="btn btn-secondary btn-sm" data-action="add-set" data-ex="${exIdx}">+ Série</button>

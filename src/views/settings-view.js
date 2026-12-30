@@ -258,6 +258,15 @@ export function mountSettingsView(container) {
         </div>
       </div>
 
+      <div class="field">
+        <label>Escala de esforço por série</label>
+        <div class="segmented" style="margin-bottom:0;">
+          <button type="button" class="segmented-btn ${(s.effortScale || 'rir') === 'rir' ? 'active' : ''}" data-set-action="effort-scale" data-val="rir">RIR</button>
+          <button type="button" class="segmented-btn ${s.effortScale === 'rpe' ? 'active' : ''}" data-set-action="effort-scale" data-val="rpe">RPE</button>
+          <button type="button" class="segmented-btn ${s.effortScale === 'off' ? 'active' : ''}" data-set-action="effort-scale" data-val="off">Desativado</button>
+        </div>
+      </div>
+
       <div class="field" style="margin-bottom:0;">
         <label for="default-rest-input">Descanso padrão (segundos)</label>
         <div style="display:flex;gap:8px;align-items:center;">
@@ -436,6 +445,11 @@ export function mountSettingsView(container) {
     } else if (act === 'step') {
       store.state.settings.weightStep = Number(btn.dataset.val);
       showToast(`Incremento ajustado para ${formatNumber(store.state.settings.weightStep, 1)} ${store.state.settings.unit}.`);
+      store.persist({ render: true });
+    } else if (act === 'effort-scale') {
+      store.state.settings.effortScale = btn.dataset.val;
+      const labels = { rir: 'RIR (Reps na reserva)', rpe: 'RPE (Esforço percebido)', off: 'Desativado' };
+      showToast(`Escala de esforço: ${labels[btn.dataset.val] || btn.dataset.val}.`);
       store.persist({ render: true });
     } else if (act === 'preset-rest') {
       store.state.settings.defaultRest = Number(btn.dataset.val);

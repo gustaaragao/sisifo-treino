@@ -6,12 +6,15 @@ import { parseBackupJSON } from '../src/services/backup.js';
 import { esc, formatClock, formatVolume } from '../src/utils/format.js';
 import {
   calculatePlatesPerSide,
+  computeProgressionTarget,
   computeSessionStats,
   computeWeeklySummary,
   convertWeight,
   evaluateSetPR,
+  formatEffortLabel,
   generateWarmupSets,
-  getLastExerciseHistory
+  getLastExerciseHistory,
+  parseRepsTargetRange
 } from '../src/utils/workout-math.js';
 
 test('createDefaultState carrega plano PPL + Upper/Lower com 5 treinos (Seg-Qua, Sex-Sab), 56 séries e biblioteca preenchida', () => {
@@ -192,4 +195,49 @@ test('calculatePlatesPerSide calcula anilhas por lado em kg, lb e sem barra', ()
   const rMachine = calculatePlatesPerSide(120, { barWeight: 0, unit: 'kg' });
   assert.equal(rMachine.exact, true);
   assert.equal(rMachine.perSideAchieved, 60);
+});
+
+test('parseRepsTargetRange, formatEffortLabel e computeProgressionTarget funcionam para dupla progressão', () => {
+  assert.deepEqual(parseRepsTargetRange('6-10'), { min: 6, max: 10 });
+  assert.deepEqual(parseRepsTargetRange('8–12'), { min: 8, max: 12 });
+  assert.deepEqual(parseRepsTargetRange('10 por perna'), { min: 10, max: 10 });
+
+  assert.equal(formatEffortLabel(1, 'rir'), 'RIR 1');
+  assert.equal(formatEffortLabel(1, 'rpe'), 'RPE 9');
+  assert.equal(formatEffortLabel(0.5, 'rpe'), 'RPE 9,5');
+  assert.equal(formatEffortLabel(2, 'off'), '');
+
+  // Caso 1: todas as séries válidas atingiram o topo (10 reps) -> sugere subir carga
+  const historyCeiling = {
+    unit: 'kg',
+    completedSets: [
+      { setType: 'normal', weight: 30, reps: 10, completed: true },
+      { setType: 'normal', weight: 30, reps: 10, completed: true }
+    ]
+  };
+  const progUp = computeProgressionTarget(
+    { name: 'Supino inclinado', type: 'strength', repsTarget: '6-10' },
+    historyCeiling,
+    { weightStep: 2.5, unit: 'kg' }
+  );
+  assert.equal(progUp.action, 'increase_weight');
+  assert.equal(progUp.suggestedWeight, 32.5);
+  assert.equal(progUp.suggestedReps, 6);
+
+  // Caso 2: ainda não atingiu o topo -> sugere manter carga e buscar +1 rep
+  const historyMid = {
+    unit: 'kg',
+    completedSets: [
+      { setType: 'normal', weight: 30, reps: 9, completed: true },
+      { setType: 'normal', weight: 30, reps: 8, completed: true }
+    ]
+  };
+  const progReps = computeProgressionTarget(
+    { name: 'Supino inclinado', type: 'strength', repsTarget: '6-10' },
+    historyMid,
+    { weightStep: 2.5, unit: 'kg' }
+  );
+  assert.equal(progReps.action, 'add_reps');
+  assert.equal(progReps.suggestedWeight, 30);
+  assert.equal(progReps.suggestedReps, 9);
 });
