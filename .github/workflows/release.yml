@@ -19,7 +19,7 @@ on:
           - minor
           - major
       build_apk:
-        description: "Gerar e anexar APK Android offline na Release"
+        description: "Gerar e anexar APK Android na Release"
         type: boolean
         required: false
         default: true
@@ -53,9 +53,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: "npm"
 
-      - name: Validar lint, sintaxe e testes unitários
-        run: npm run lint:check && npm test
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Validar lint, tipos TypeScript e testes unitários
+        run: npm run lint:check && npm run typecheck && npm test
 
       - name: Calcular próxima versão SemVer e changelog
         id: calc
@@ -66,7 +70,7 @@ jobs:
             --github-output "$GITHUB_OUTPUT"
 
   prepare-release:
-    name: Versionar, taguear e validar build offline
+    name: Versionar e taguear release
     needs: plan
     if: needs.plan.outputs.should_release == 'true'
     runs-on: ubuntu-latest
@@ -82,8 +86,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: "npm"
 
-      - name: Aplicar bump em package.json, CHANGELOG.md e changelog-data.js
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Aplicar bump em package.json, CHANGELOG.md e changelog-data.ts
         run: |
           BUMP="${{ github.event.inputs.bump || 'auto' }}"
           mkdir -p "${RUNNER_TEMP}/release-out"
@@ -97,7 +105,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add package.json CHANGELOG.md src/core/changelog-data.js
+          git add package.json CHANGELOG.md src/core/changelog-data.ts
           if ! git diff --cached --quiet; then
             git commit -m "chore(release): ${TAG} [skip ci]"
           fi
@@ -111,34 +119,15 @@ jobs:
           git push origin main
           git push origin "refs/tags/${TAG}" --force
 
-      - name: Build, assets Android e testes E2E
-        env:
-          RELEASE_VERSION: ${{ needs.plan.outputs.version }}
-        run: |
-          npm run lint:check
-          npm run build
-          npm run android:prepare
-          npm run test:e2e
-
-      - name: Empacotar cópia offline (.html)
-        run: |
-          set -euo pipefail
-          VER="${{ needs.plan.outputs.version }}"
-          OUT="${RUNNER_TEMP}/release-out"
-          mkdir -p "${OUT}/files"
-
-          cp dist/sisifo-treino-offline.html "${OUT}/files/sisifo-treino-offline-v${VER}.html"
-          cp dist/sisifo-treino-offline.html "${OUT}/files/sisifo-treino-offline.html"
-
-      - name: Enviar artefatos da release
+      - name: Enviar notas da release
         uses: actions/upload-artifact@v4
         with:
-          name: release-offline-bundle
+          name: release-notes-bundle
           path: ${{ runner.temp }}/release-out
           retention-days: 7
 
   build-apk:
-    name: Gerar APK Android (100% Offline)
+    name: Gerar APK Android (React Native)
     needs: [plan, prepare-release]
     if: needs.plan.outputs.should_release == 'true' && (github.event_name != 'workflow_dispatch' || inputs.build_apk == true)
     uses: ./.github/workflows/build-apk.yml
@@ -156,10 +145,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar notas e cópia offline
+      - name: Baixar notas da release
         uses: actions/download-artifact@v4
         with:
-          name: release-offline-bundle
+          name: release-notes-bundle
           path: ${{ runner.temp }}/release-final
 
       - name: Baixar APK Android (se compilado)
@@ -182,6 +171,7 @@ jobs:
           set -euo pipefail
           FILES_DIR="${RUNNER_TEMP}/release-final/files"
           NOTES_FILE="${RUNNER_TEMP}/release-final/release-notes.md"
+          mkdir -p "${FILES_DIR}"
 
           if [ -f "${RUNNER_TEMP}/apk-artifact/sisifo-treino.apk" ]; then
             cp "${RUNNER_TEMP}/apk-artifact/sisifo-treino.apk" "${FILES_DIR}/sisifo-treino-v${VER}.apk"
@@ -192,17 +182,16 @@ jobs:
 
           {
             echo ""
-            echo "### 📦 Downloads desta versão"
+            echo "### Downloads desta versão"
             if [ -f "${FILES_DIR}/sisifo-treino.apk" ]; then
-              echo "- **Android APK (100% Offline):** \`sisifo-treino-v${VER}.apk\` / \`sisifo-treino.apk\` (versionCode \`${VER_CODE}\`, keystore fixa: \`${APK_SIGNED_RELEASE}\`)"
+              echo "- **Android APK (React Native, offline-first):** \`sisifo-treino-v${VER}.apk\` / \`sisifo-treino.apk\` (versionCode \`${VER_CODE}\`, keystore fixa: \`${APK_SIGNED_RELEASE}\`)"
               if [ -n "${APK_SHA256}" ]; then
                 echo "  - Certificado SHA-256: \`${APK_SHA256}\`"
               fi
             fi
-            echo "- **Cópia 100% Offline (arquivo HTML único):** \`sisifo-treino-offline-v${VER}.html\`"
             echo "- **Integridade:** \`SHA256SUMS.txt\`"
             echo ""
-            echo "> 💡 **Como atualizar:** baixe \`sisifo-treino.apk\` e instale por cima no Android — todos os seus treinos, fichas e histórico permanecem preservados (quando assinado com a mesma keystore)."
+            echo "> **Como atualizar:** baixe \`sisifo-treino.apk\` e instale por cima no Android — todos os seus treinos, fichas e histórico são migrados e preservados automaticamente (quando assinado com a mesma keystore)."
           } >> "${NOTES_FILE}"
 
           if gh release view "${TAG}" --repo "${REPO_FULL}" >/dev/null 2>&1; then

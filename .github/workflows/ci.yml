@@ -1,4 +1,4 @@
-name: CI — Validação, Testes e Build Offline
+name: CI — Validação, Testes e Prebuild Android
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  verify-and-build:
+  verify:
     runs-on: ubuntu-latest
 
     steps:
@@ -21,22 +21,19 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
+          cache: "npm"
 
-      - name: Verificar sintaxe, JSONs, precache SW e zero URLs externas
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Verificar scripts, plugins, emojis, arquivos nativos e URLs externas
         run: npm run lint:check
+
+      - name: Verificar tipos TypeScript
+        run: npm run typecheck
 
       - name: Executar testes unitários
         run: npm test
 
-      - name: Gerar build (dist/), preparar assets Android e cópia offline única
-        run: npm run build && npm run android:prepare
-
-      - name: Executar testes E2E (dist/ + arquivo único offline via file://)
-        run: npm run test:e2e
-
-      - name: Publicar cópia offline (.html) como artefato do workflow
-        uses: actions/upload-artifact@v4
-        with:
-          name: sisifo-treino-offline-html
-          path: dist/sisifo-treino-offline.html
-          retention-days: 30
+      - name: Validar prebuild nativo Android (Expo)
+        run: npx expo prebuild --platform android --no-install
