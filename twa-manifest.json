@@ -20,8 +20,8 @@
     "path": "./android.keystore",
     "alias": "sisifo-release"
   },
-  "appVersionName": "1.1.1",
-  "appVersionCode": 10101,
+  "appVersionName": "1.1.2",
+  "appVersionCode": 10102,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://sisifo-treino.vercel.app/manifest.webmanifest",

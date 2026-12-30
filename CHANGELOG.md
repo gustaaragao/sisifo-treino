@@ -2,6 +2,13 @@
 
 Todas as mudanças notáveis deste projeto são documentadas automaticamente aqui.
 
+## v1.1.2 (2026-12-30)
+
+> Alterações desde `v1.1.1`.
+
+### 🐛 Correções
+- **ci:** compilar e assinar APK direto com Gradle, zipalign e apksigner (`2ef2687`)
+
 ## v1.1.1 (2026-12-30)
 
 > Alterações desde `v1.1.0`.
