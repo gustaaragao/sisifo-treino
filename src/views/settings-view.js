@@ -20,6 +20,7 @@ import {
   getBackupHealth,
   mergeBackupState,
   parseBackupJSON,
+  parseExternalCSV,
   shareBackupJSON
 } from '../services/backup.js';
 import { restTimer } from '../services/rest-timer.js';
@@ -216,11 +217,17 @@ export function mountSettingsView(container) {
         <button type="button" class="btn btn-secondary btn-sm" data-set-action="paste-backup">📥 Colar JSON</button>
       </div>
 
-      <button type="button" class="btn btn-secondary btn-sm btn-block" data-set-action="export-csv">
-        📊 Exportar histórico em planilha (.csv)
-      </button>
+      <div class="backup-actions-grid">
+        <button type="button" class="btn btn-secondary btn-sm" data-set-action="export-csv">
+          📊 Exportar CSV
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" data-set-action="import-csv">
+          📥 Importar CSV (Strong/Hevy)
+        </button>
+      </div>
 
       <input id="settings-import-file" type="file" accept="application/json,.json,text/plain,.txt" class="sr-only" />
+      <input id="settings-import-csv-file" type="file" accept=".csv,text/csv,text/plain" class="sr-only" />
     </section>
 
     <section class="card" id="settings-snapshots-card">
@@ -325,6 +332,7 @@ export function mountSettingsView(container) {
 
   let destroyed = false;
   const fileInput = container.querySelector('#settings-import-file');
+  const csvFileInput = container.querySelector('#settings-import-csv-file');
   const pwaCard = container.querySelector('#settings-pwa-card');
   const snapshotsWrap = container.querySelector('#snapshots-list-wrap');
   const persistBadge = container.querySelector('#storage-persist-badge');
@@ -403,6 +411,43 @@ export function mountSettingsView(container) {
     if (destroyed || !pwaCard) return;
     pwaCard.innerHTML = renderPwaCardContent(nextPwa);
   });
+
+  const onCsvFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = parseExternalCSV(reader.result, { defaultUnit: store.state.settings.unit || 'kg' });
+        const fmtLabels = { strong: 'Strong', hevy: 'Hevy', sisifo: 'Sísifo Treino' };
+        getModal().confirm({
+          title: `Importar CSV (${fmtLabels[parsed.format] || parsed.format})?`,
+          message: `Foram detectadas ${parsed.sessions.length} sessão(ões) (${parsed.rowsImported} séries). Elas serão mescladas ao seu histórico sem apagar treinos existentes (um snapshot automático será criado antes).`,
+          confirmText: 'Importar sessões',
+          onConfirm: async () => {
+            await storage.saveSnapshot(store.state, {
+              reason: 'before_import',
+              label: `Antes de importar CSV (${fmtLabels[parsed.format] || 'CSV'})`
+            }).catch(() => {});
+            const incoming = {
+              plans: [],
+              sessions: parsed.sessions,
+              exerciseLibrary: [],
+              settings: {}
+            };
+            const { state: merged, report } = mergeBackupState(store.state, incoming);
+            store.setState(merged, { render: true });
+            showToast(`CSV importado! +${report.sessionsAdded} treino(s) adicionado(s).`);
+          }
+        });
+      } catch (err) {
+        showToast(err.message || 'Não foi possível importar o arquivo CSV.', true);
+      }
+    };
+    reader.readAsText(file);
+  };
 
   const onFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -509,6 +554,8 @@ export function mountSettingsView(container) {
       if (res.ok) {
         showToast(res.method === 'share' ? 'Planilha CSV compartilhada!' : 'Planilha CSV baixada!');
       }
+    } else if (act === 'import-csv') {
+      csvFileInput?.click();
     } else if (act === 'create-snapshot') {
       await storage.saveSnapshot(store.state, {
         reason: 'manual',
@@ -604,12 +651,14 @@ export function mountSettingsView(container) {
   };
 
   fileInput.addEventListener('change', onFileChange);
+  csvFileInput?.addEventListener('change', onCsvFileChange);
   container.addEventListener('input', onInput);
   container.addEventListener('click', onClick);
   return () => {
     destroyed = true;
     unsubscribePwa();
     fileInput.removeEventListener('change', onFileChange);
+    csvFileInput?.removeEventListener('change', onCsvFileChange);
     container.removeEventListener('input', onInput);
     container.removeEventListener('click', onClick);
   };

@@ -49,6 +49,11 @@ export function normalizeState(raw) {
     plans,
     exerciseLibrary: Array.isArray(raw.exerciseLibrary) ? raw.exerciseLibrary : [],
     sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
+    bodyMetrics: Array.isArray(raw.bodyMetrics)
+      ? raw.bodyMetrics
+        .filter((m) => m && typeof m === 'object' && m.date)
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      : [],
     activeSession: raw.activeSession || null,
     settings: {
       ...def.settings,

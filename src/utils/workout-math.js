@@ -816,3 +816,72 @@ export function recalculateSessionPRs(sessions, targetSession, { formula = 'eple
   targetSession.prCount = stats.prCount;
   return stats;
 }
+
+export function computeRelativeStrength(oneRepMax, bodyWeight) {
+  const orm = Number(oneRepMax) || 0;
+  const bw = Number(bodyWeight) || 0;
+  if (orm <= 0 || bw <= 0) return 0;
+  return roundClean(orm / bw);
+}
+
+/**
+ * Calcula série temporal de peso corporal com média móvel de 7 dias e variação em 30 dias.
+ */
+export function computeBodyWeightTrend(bodyMetrics = [], displayUnit = 'kg') {
+  const valid = (bodyMetrics || [])
+    .filter((m) => m && m.date && Number(m.weight) > 0)
+    .map((m) => {
+      const dateStr = String(m.date).slice(0, 10);
+      const parts = dateStr.split('-').map(Number);
+      const ts = parts.length === 3
+        ? new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0).getTime()
+        : new Date(m.date).getTime();
+      return {
+        ...m,
+        dateStr,
+        ts,
+        weightDisplay: convertWeight(m.weight, m.unit || 'kg', displayUnit)
+      };
+    })
+    .filter((m) => Number.isFinite(m.ts))
+    .sort((a, b) => a.ts - b.ts);
+
+  if (!valid.length) {
+    return {
+      points: [],
+      latestWeight: 0,
+      latestAvg7d: 0,
+      delta30d: null,
+      latestDate: ''
+    };
+  }
+
+  const points = valid.map((item) => {
+    const windowStart = item.ts - 6 * 86400000;
+    const inWindow = valid.filter((x) => x.ts >= windowStart && x.ts <= item.ts);
+    const avg = inWindow.reduce((sum, x) => sum + x.weightDisplay, 0) / inWindow.length;
+    return {
+      id: item.id,
+      dateStr: item.dateStr,
+      label: formatDateShort(new Date(item.ts).toISOString()),
+      fullDate: new Date(item.ts).toLocaleDateString('pt-BR'),
+      weight: item.weightDisplay,
+      avg7d: roundClean(avg),
+      bodyFat: item.bodyFat ? Number(item.bodyFat) : null
+    };
+  });
+
+  const latest = points[points.length - 1];
+  const latestTs = valid[valid.length - 1].ts;
+  const cutoff30 = latestTs - 30 * 86400000;
+  const base30 = valid.find((x) => x.ts >= cutoff30 && x.ts < latestTs);
+  const delta30d = base30 ? roundClean(latest.weight - base30.weightDisplay) : null;
+
+  return {
+    points,
+    latestWeight: latest.weight,
+    latestAvg7d: latest.avg7d,
+    delta30d,
+    latestDate: latest.dateStr
+  };
+}

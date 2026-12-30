@@ -173,6 +173,7 @@ export function createDefaultState() {
     plans: [defaultPlan],
     exerciseLibrary: buildLibraryFromWorkouts(defaultPlan.workouts),
     sessions: [],
+    bodyMetrics: [],
     activeSession: null,
     settings: {
       unit: 'kg',

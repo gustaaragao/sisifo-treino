@@ -11,11 +11,14 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
   "plans": [ /* Plan[] */ ],
   "exerciseLibrary": [ /* ExerciseLibraryItem[] */ ],
   "sessions": [ /* WorkoutSession[] */ ],
+  "bodyMetrics": [ /* BodyMetricEntry[] */ ],
   "activeSession": null,
   "settings": {
     "unit": "kg",
     "weightStep": 2.5,
     "defaultRest": 90,
+    "effortScale": "rir",
+    "oneRepMaxFormula": "epley",
     "soundEnabled": true,
     "vibrationEnabled": true,
     "lastBackupAt": null
@@ -55,7 +58,12 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
 
 ### Catálogo Embutido vs. `exerciseLibrary`
 - O catálogo curado (~82 exercícios em PT-BR com instruções passo a passo, dicas técnicas, grupos musculares, equipamento e padrão de animação SVG `movementId`) reside como constante estática read-only em `src/core/exercise-catalog.js`. Ele **não** é duplicado em `IndexedDB`/`localStorage` nem nos backups JSON.
-- `state.exerciseLibrary` persiste apenas exercícios usados/customizados pelo usuário e suas preferências (`defaultRest`, `type`, `durationUnit` e metadados opcionais). Em tempo de execução, `getMergedExerciseLibrary()` e `resolveExerciseMetadata()` (`src/utils/catalog-query.js`) combinam os dois sem quebrar históricos ou backups v1.
+- `state.exerciseLibrary` persiste apenas exercícios usados/customizados pelo usuário e suas preferências (`defaultRest`, `type`, `durationUnit`, `pinnedNote` para notas fixas permanentes entre treinos e metadados opcionais). Em tempo de execução, `getMergedExerciseLibrary()` e `resolveExerciseMetadata()` (`src/utils/catalog-query.js`) combinam os dois sem quebrar históricos ou backups v1.
+
+### `BodyMetricEntry` (Peso corporal e medidas biométricas)
+- `id` (`string`), `date` (`YYYY-MM-DD`), `weight` (`number`), `unit` (`"kg" | "lb"`).
+- Opcionais: `bodyFat` (`number | null`, %), `waist`, `chest`, `arm`, `thigh` (`number | null`, cm) e `notes` (`string`).
+- Alimenta a média móvel de 7 dias, variação de 30 dias e o cálculo de **Força Relativa (`1RM / peso corporal`)**.
 
 ### `WorkoutSession` (Sessão concluída) e `ActiveSession` (Sessão em andamento)
 - `id`, `workoutId`, `workoutName`, `startedAt` (`ISOString`), `unit` (`"kg" | "lb"`), `notes`.
@@ -64,11 +72,13 @@ Este documento descreve o esquema persistido no `IndexedDB` (`SisifoTreinoDB/kv/
 - `exercises` (`SessionExercise[]`): snapshot independente da ficha (editar a ficha no futuro nunca corrompe sessões passadas).
   - Cada item contém `sets: SessionSet[]`:
     - `id` (`string`)
+    - `setType` (`"normal" | "warmup" | "dropset" | "failure"`, default `"normal"`): séries `"warmup"` são excluídas do volume válido, contagem de séries válidas, PRs e histórico "Última vez"; séries `"dropset"` pulam automaticamente o cronômetro de descanso.
     - `weight` (`number`): carga registrada na unidade `session.unit`.
     - `reps` (`number`): repetições realizadas.
     - `duration` (`number`): duração registrada em `durationUnit` (quando `type === "timed"`).
+    - `rir` (`number | null`, opcional): repetições na reserva (`0` a `4+`), exibido como `RIR` ou convertido para `RPE` (`10 - rir`) conforme `settings.effortScale`.
     - `completed` (`boolean`): se a série foi concluída.
-    - `prWeight`, `prReps`, `prDuration` (`boolean`): flags de recorde pessoal batido nesta série.
+    - `prWeight`, `prReps`, `prDuration`, `pr1RM` (`boolean`): flags de recorde pessoal batido nesta série.
 
 ### `BackupPayload` (Exportação/Importação JSON v2)
 ```json

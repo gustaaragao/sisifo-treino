@@ -7,9 +7,11 @@ import { esc, formatClock, formatVolume } from '../src/utils/format.js';
 import {
   calculatePlatesPerSide,
   compareWithPreviousSession,
+  computeBodyWeightTrend,
   computeMuscleVolume,
   computePRBoard,
   computeProgressionTarget,
+  computeRelativeStrength,
   computeSessionStats,
   computeWeeklyStreak,
   computeWeeklySummary,
@@ -347,4 +349,20 @@ test('computeWeeklyStreak, computePRBoard, compareWithPreviousSession e recalcul
   const recalc = recalculateSessionPRs(sessions, sessions[3]);
   assert.equal(recalc.prCount, 1);
   assert.equal(sessions[3].exercises[0].sets[0].prReps, true);
+});
+
+test('computeBodyWeightTrend e computeRelativeStrength calculam média móvel 7d, delta 30d e força relativa', () => {
+  const metrics = [
+    { id: 'b1', date: '2026-12-01', weight: 82.0, unit: 'kg' },
+    { id: 'b2', date: '2026-12-10', weight: 81.0, unit: 'kg' },
+    { id: 'b3', date: '2026-12-12', weight: 80.4, unit: 'kg' },
+    { id: 'b4', date: '2026-12-15', weight: 80.0, unit: 'kg' }
+  ];
+
+  const trend = computeBodyWeightTrend(metrics, 'kg');
+  assert.equal(trend.latestWeight, 80);
+  // Janela 7d de 15/12 inclui 10/12 (81.0), 12/12 (80.4), 15/12 (80.0) -> média 80.47
+  assert.equal(trend.latestAvg7d, 80.47);
+  assert.equal(trend.delta30d, -2);
+  assert.equal(computeRelativeStrength(120, 80), 1.5);
 });

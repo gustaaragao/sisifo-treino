@@ -10,6 +10,7 @@ import {
   getBackupHealth,
   mergeBackupState,
   parseBackupJSON,
+  parseExternalCSV,
   serializeBackupJSON
 } from '../src/services/backup.js';
 
@@ -174,4 +175,57 @@ test('cofre local de snapshots respeita MAX_SNAPSHOTS=8 e sobrevive a clearAll({
 
   await storage.clearSnapshots();
   assert.equal((await storage.listSnapshots()).length, 0);
+});
+
+test('mergeBackupState mescla bodyMetrics sem duplicar', () => {
+  const current = createDefaultState();
+  current.bodyMetrics = [
+    { id: 'bm1', date: '2026-12-20', weight: 80, unit: 'kg' }
+  ];
+  const incoming = createDefaultState();
+  incoming.bodyMetrics = [
+    { id: 'bm1', date: '2026-12-20', weight: 80, unit: 'kg' },
+    { id: 'bm2', date: '2026-12-27', weight: 79.2, unit: 'kg', bodyFat: 14.5 }
+  ];
+  const { state: merged, report } = mergeBackupState(current, incoming);
+  assert.equal(report.metricsAdded, 1);
+  assert.equal(merged.bodyMetrics.length, 2);
+  assert.equal(merged.bodyMetrics[0].date, '2026-12-27');
+});
+
+test('parseExternalCSV importa planilhas de Strong, Hevy e Sísifo CSV', () => {
+  const strongCsv = [
+    'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,RPE,Notes',
+    '2026-12-10 18:00:00,Push Day,45m,Supino reto,W,40,10,,Aquecimento',
+    '2026-12-10 18:00:00,Push Day,45m,Supino reto,1,80,8,9,Boa série',
+    '2026-12-10 18:00:00,Push Day,45m,Supino reto,2,80,7,9.5,'
+  ].join('\n');
+
+  const resStrong = parseExternalCSV(strongCsv);
+  assert.equal(resStrong.format, 'strong');
+  assert.equal(resStrong.sessions.length, 1);
+  assert.equal(resStrong.sessions[0].exercises[0].sets.length, 3);
+  assert.equal(resStrong.sessions[0].exercises[0].sets[0].setType, 'warmup');
+  assert.equal(resStrong.sessions[0].exercises[0].sets[1].rir, 1);
+  assert.equal(resStrong.sessions[0].completedSets, 2); // exclui warmup
+
+  const hevyCsv = [
+    'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps,rpe,exercise_notes',
+    'Pull Day,2026-12-12 10:00:00,2026-12-12 10:50:00,Puxada frontal,0,normal,65,10,8,Pegada pronada',
+    'Pull Day,2026-12-12 10:00:00,2026-12-12 10:50:00,Puxada frontal,1,failure,65,9,10,'
+  ].join('\n');
+
+  const resHevy = parseExternalCSV(hevyCsv);
+  assert.equal(resHevy.format, 'hevy');
+  assert.equal(resHevy.sessions.length, 1);
+  assert.equal(resHevy.sessions[0].durationSeconds, 3000);
+  assert.equal(resHevy.sessions[0].exercises[0].sets[1].setType, 'failure');
+  assert.equal(resHevy.sessions[0].exercises[0].sets[1].rir, 0);
+
+  // Round-trip do próprio CSV do Sísifo
+  const sisifoCsv = buildSessionsCSV(resHevy.sessions);
+  const resSisifo = parseExternalCSV(sisifoCsv);
+  assert.equal(resSisifo.format, 'sisifo');
+  assert.equal(resSisifo.sessions.length, 1);
+  assert.equal(resSisifo.sessions[0].exercises[0].sets.length, 2);
 });

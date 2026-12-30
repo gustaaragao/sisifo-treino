@@ -1,6 +1,7 @@
 import { TABS } from '../core/constants.js';
 import { store } from '../core/store.js';
 import { getModal } from '../components/modal-dialog.js';
+import { openBodyMetricModal } from '../components/modals/body-metric-modal.js';
 import { openExerciseDetailModal } from '../components/modals/exercise-detail-modal.js';
 import { openSessionDetailsModal } from '../components/modals/session-details-modal.js';
 import { openSessionEditModal } from '../components/modals/session-edit-modal.js';
@@ -19,8 +20,10 @@ import {
   toDateInputValue
 } from '../utils/format.js';
 import {
+  computeBodyWeightTrend,
   computeMuscleVolume,
   computePRBoard,
+  computeRelativeStrength,
   computeSessionStats,
   computeWeeklyStreak,
   computeWeeklySummary,
@@ -289,6 +292,10 @@ function renderProgressSubView(container) {
   const bestMax = points.length ? Math.max(...points.map((p) => p.maxMetric)) : 0;
   const bestTotal = points.length ? Math.max(...points.map((p) => p.totalMetric)) : 0;
   const best1RM = points.length ? Math.max(...points.map((p) => p.est1RM || 0)) : 0;
+  const bodyTrend = computeBodyWeightTrend(store.state.bodyMetrics || [], unit);
+  const relStrength = !isTimed && best1RM > 0 && bodyTrend.latestWeight > 0
+    ? computeRelativeStrength(best1RM, bodyTrend.latestWeight)
+    : 0;
 
   const grouped = new Map();
   for (const item of available) {
@@ -342,6 +349,13 @@ function renderProgressSubView(container) {
           <span class="stat-value tabular">${isTimed ? points.length : esc(formatVolume(bestTotal, unit))}</span>
         </div>
       </div>
+
+      ${relStrength > 0 ? `
+        <div class="last-time-box mb-3" style="margin-top:0;">
+          <strong>Força relativa:</strong> ${formatNumber(relStrength, 2)}× peso corporal
+          <span class="text-xs text-muted">(1RM ${formatNumber(best1RM, 1)} ${esc(unit)} ÷ ${formatNumber(bodyTrend.latestWeight, 1)} ${esc(unit)})</span>
+        </div>
+      ` : ''}
 
       ${!isTimed && best1RM > 0 ? '<app-line-chart id="chart-1rm-metric"></app-line-chart>' : ''}
       <app-line-chart id="chart-max-metric"></app-line-chart>
@@ -649,19 +663,130 @@ function renderRecordsSubView() {
   };
 }
 
+function renderBodySubView(container) {
+  const { bodyMetrics = [], settings } = store.state;
+  const unit = settings.unit;
+  const trend = computeBodyWeightTrend(bodyMetrics, unit);
+  const sortedDesc = [...bodyMetrics].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+  const deltaText = trend.delta30d === null
+    ? '—'
+    : `${trend.delta30d > 0 ? '+' : ''}${formatNumber(trend.delta30d, 1)} ${unit}`;
+
+  return {
+    html: `
+      <section class="card">
+        <div class="section-label">
+          <span>Peso corporal e biometria</span>
+          <button type="button" class="btn btn-primary btn-sm" data-hist-action="add-body-metric">+ Registrar</button>
+        </div>
+
+        ${trend.points.length === 0 ? `
+          <div class="empty-state" style="padding:20px 10px;">
+            <span class="empty-state-icon">⚖️</span>
+            <h3>Nenhuma pesagem registrada</h3>
+            <p>Registre seu peso corporal e medidas opcionais para acompanhar a média móvel de 7 dias e calcular sua força relativa.</p>
+            <button type="button" class="btn btn-primary" data-hist-action="add-body-metric">+ Registrar primeiro peso</button>
+          </div>
+        ` : `
+          <div class="stat-grid">
+            <div class="stat-box">
+              <span class="stat-label">Peso atual</span>
+              <span class="stat-value tabular">${formatNumber(trend.latestWeight, 1)} ${esc(unit)}</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Média 7d</span>
+              <span class="stat-value tabular">${formatNumber(trend.latestAvg7d, 1)} ${esc(unit)}</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Var. 30d</span>
+              <span class="stat-value tabular">${esc(deltaText)}</span>
+            </div>
+          </div>
+        `}
+      </section>
+
+      ${trend.points.length > 0 ? `
+        <app-line-chart id="chart-body-weight"></app-line-chart>
+        ${trend.points.length >= 2 ? '<app-line-chart id="chart-body-avg7d"></app-line-chart>' : ''}
+
+        <section class="card">
+          <div class="section-label">
+            <span>Registros salvos</span>
+            <span>${sortedDesc.length} medição(ões)</span>
+          </div>
+          ${sortedDesc.map((m) => {
+            const wDisp = convertWeight(m.weight, m.unit || 'kg', unit);
+            const extras = [
+              m.bodyFat ? `BF ${formatNumber(m.bodyFat, 1)}%` : '',
+              m.waist ? `Cint. ${formatNumber(m.waist, 1)}cm` : '',
+              m.chest ? `Peit. ${formatNumber(m.chest, 1)}cm` : '',
+              m.arm ? `Braço ${formatNumber(m.arm, 1)}cm` : '',
+              m.thigh ? `Coxa ${formatNumber(m.thigh, 1)}cm` : ''
+            ].filter(Boolean);
+            return `
+              <div class="workout-list-item" style="flex-direction:column;align-items:stretch;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div>
+                    <div class="workout-list-title tabular">${formatNumber(wDisp, 1)} ${esc(unit)}</div>
+                    <div class="workout-list-meta">${esc(m.date)}${m.notes ? ` · ${esc(m.notes)}` : ''}</div>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn btn-secondary btn-sm" data-hist-action="edit-body-metric" data-id="${esc(m.id)}">Editar</button>
+                    <button type="button" class="btn btn-danger btn-sm" data-hist-action="delete-body-metric" data-id="${esc(m.id)}">Excluir</button>
+                  </div>
+                </div>
+                ${extras.length ? `
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+                    ${extras.map((t) => `<span class="badge tabular">${esc(t)}</span>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </section>
+      ` : ''}
+    `,
+    afterMount() {
+      if (!trend.points.length) return;
+      const wChart = container.querySelector('#chart-body-weight');
+      if (wChart) {
+        wChart.config = {
+          title: `Peso corporal (${unit})`,
+          points: trend.points.map((p) => ({ label: p.label, fullDate: p.fullDate, value: p.weight })),
+          color: '#e4e4e7',
+          unit,
+          chartId: 'bw'
+        };
+      }
+      const avgChart = container.querySelector('#chart-body-avg7d');
+      if (avgChart && trend.points.length >= 2) {
+        avgChart.config = {
+          title: `Média móvel 7 dias (${unit})`,
+          points: trend.points.map((p) => ({ label: p.label, fullDate: p.fullDate, value: p.avg7d })),
+          color: '#a1a1aa',
+          unit,
+          chartId: 'bw7d'
+        };
+      }
+    }
+  };
+}
+
 export function mountHistoryView(container) {
   const activeSub = store.ui.historySubTab || 'sessions';
   let sub;
   if (activeSub === 'muscles') sub = renderMusclesSubView(container);
   else if (activeSub === 'progress') sub = renderProgressSubView(container);
   else if (activeSub === 'records') sub = renderRecordsSubView();
+  else if (activeSub === 'body') sub = renderBodySubView(container);
   else sub = renderSessionsSubView(container);
 
   container.innerHTML = `
     <header class="page-header">
       <div>
         <h1 class="page-title">Histórico e Evolução</h1>
-        <p class="page-subtitle">Consistência, volume muscular, 1RM e recordes</p>
+        <p class="page-subtitle">Consistência, volume muscular, 1RM, recordes e corpo</p>
       </div>
     </header>
 
@@ -677,6 +802,9 @@ export function mountHistoryView(container) {
       </button>
       <button type="button" class="filter-chip ${activeSub === 'records' ? 'active' : ''}" data-hist-action="subtab" data-sub="records" role="tab" aria-selected="${activeSub === 'records'}">
         🏆 Recordes
+      </button>
+      <button type="button" class="filter-chip ${activeSub === 'body' ? 'active' : ''}" data-hist-action="subtab" data-sub="body" role="tab" aria-selected="${activeSub === 'body'}">
+        ⚖️ Corpo
       </button>
     </div>
 
@@ -709,6 +837,24 @@ export function mountHistoryView(container) {
       store.setUI({ historyDateFilter: '' });
     } else if (act === 'clear-filters') {
       store.setUI({ historySearch: '', historyDateFilter: '' });
+    } else if (act === 'add-body-metric') {
+      openBodyMetricModal();
+    } else if (act === 'edit-body-metric') {
+      openBodyMetricModal(btn.dataset.id);
+    } else if (act === 'delete-body-metric') {
+      const m = (store.state.bodyMetrics || []).find((item) => item.id === btn.dataset.id);
+      if (!m) return;
+      getModal().confirm({
+        title: 'Excluir registro corporal?',
+        message: `Remover medição de ${m.date} (${formatNumber(m.weight, 1)} ${m.unit || 'kg'})?`,
+        confirmText: 'Excluir',
+        danger: true,
+        onConfirm: () => {
+          store.state.bodyMetrics = (store.state.bodyMetrics || []).filter((item) => item.id !== m.id);
+          showToast('Medição removida.');
+          store.persist({ render: true });
+        }
+      });
     } else if (act === 'week-shift') {
       store.setUI({ weekOffset: Math.min(0, store.ui.weekOffset + Number(btn.dataset.delta)) });
     } else if (act === 'go-home') {

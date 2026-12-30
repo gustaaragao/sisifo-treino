@@ -44,6 +44,7 @@ const PRECACHE_ASSETS = [
   './src/components/modals/exercise-detail-modal.js',
   './src/components/modals/exercise-picker-modal.js',
   './src/components/modals/plate-calculator-modal.js',
+  './src/components/modals/body-metric-modal.js',
   './src/components/modals/backup-import-modal.js',
   './src/components/modals/plan-form-modal.js',
   './src/components/modals/session-details-modal.js',
