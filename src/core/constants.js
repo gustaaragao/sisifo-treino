@@ -48,5 +48,6 @@ export const TABS = Object.freeze({
   WORKOUT: 'workout',
   PLANS: 'plans',
   HISTORY: 'history',
-  SETTINGS: 'settings'
+  SETTINGS: 'settings',
+  CHANGELOG: 'changelog'
 });

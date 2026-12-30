@@ -70,7 +70,9 @@ export class BottomNavElement extends HTMLElement {
   }
 
   sync() {
-    const activeTab = store.ui.tab;
+    const activeTab = store.ui.tab === TABS.CHANGELOG
+      ? (store.ui.previousTab && store.ui.previousTab !== TABS.CHANGELOG ? store.ui.previousTab : TABS.SETTINGS)
+      : store.ui.tab;
     const hasSession = Boolean(store.state.activeSession);
     this.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === activeTab);

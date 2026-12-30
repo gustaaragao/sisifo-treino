@@ -15,6 +15,7 @@ import { store } from './core/store.js';
 import { showToast } from './components/toast-stack.js';
 import { setKeepScreenOn } from './utils/feedback.js';
 import { initPWA } from './utils/pwa.js';
+import { mountChangelogView } from './views/changelog-view.js';
 import { mountHistoryView } from './views/history-view.js';
 import { mountHomeView } from './views/home-view.js';
 import { mountPlansView } from './views/plans-view.js';
@@ -26,7 +27,8 @@ const VIEW_REGISTRY = {
   [TABS.WORKOUT]: mountWorkoutView,
   [TABS.PLANS]: mountPlansView,
   [TABS.HISTORY]: mountHistoryView,
-  [TABS.SETTINGS]: mountSettingsView
+  [TABS.SETTINGS]: mountSettingsView,
+  [TABS.CHANGELOG]: mountChangelogView
 };
 
 let currentCleanup = null;

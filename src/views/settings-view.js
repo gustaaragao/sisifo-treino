@@ -114,6 +114,9 @@ function renderAppInfoSummary(pwa) {
           Cópia offline (.html)
         </a>
       ` : ''}
+      <button type="button" class="btn btn-secondary btn-sm" data-set-action="open-changelog">
+        Histórico de versões
+      </button>
       <button type="button" class="btn btn-secondary btn-sm" data-set-action="apk-info">
         Sobre o APK Android
       </button>
@@ -552,6 +555,9 @@ export function mountSettingsView(container) {
       if (res?.message) {
         showToast(res.message, res.status === 'error' || res.status === 'offline');
       }
+    } else if (act === 'open-changelog') {
+      store.setUI({ previousTab: TABS.SETTINGS, tab: TABS.CHANGELOG });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     } else if (act === 'apk-info') {
       openApkGuideModal();
     } else if (act === 'restore-default') {

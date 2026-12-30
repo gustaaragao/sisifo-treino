@@ -91,7 +91,10 @@ class AppStore {
       editingWorkoutId: null,
       musclePeriod: 'week',
       muscleMode: 'effective',
-      selectedMuscleId: ''
+      selectedMuscleId: '',
+      previousTab: TABS.SETTINGS,
+      changelogCategory: 'all',
+      changelogSearch: ''
     };
     this.listeners = new Set();
   }
